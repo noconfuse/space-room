@@ -122,7 +122,7 @@ export default {
     //删除展馆配置
     deleteHallList: (uuid) => {
         return request({
-            url: `${API_PREFIX_BUSSINESS}/info/exhibition/hall/city/delete/${uuid}`,
+            url: `${API_PREFIX_BUSSINESS}/info/exhibition/hall/delete/${uuid}`,
             method: 'delete',
         });
     },

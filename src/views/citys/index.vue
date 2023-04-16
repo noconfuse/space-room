@@ -3,7 +3,9 @@
         <SearchCriteria :filter="filter" @search="initData" />
         <div class="table-list">
             <div class="list-page-operation">
-                <div class="l" />
+                <div class="l">
+                    <el-button type="success" @click="checkAgin">重新审核区域</el-button>
+                </div>
                 <div class="r">
                     <el-button type="success" @click="handleAdd()">添加城市资源库</el-button>
                 </div>
@@ -22,6 +24,11 @@
                 <el-table-column prop="cityNameEn" label="城市名称英文" align="left" min-width="200" />
                 <el-table-column prop="cityIntroduce" label="城市简介" align="left" min-width="200" />
                 <el-table-column prop="cityIntroduceEn" label="城市简介英文" align="left" min-width="200" />
+                <el-table-column prop="checkState" label="状态" align="left" width="120">
+                    <template slot-scope="{row}">
+                        {{ checkStateList.filter(x => x.value === row.checkState)[0].label }}
+                    </template>
+                </el-table-column>
                 <el-table-column label="操作" align="center" width="140" fixed="right">
                     <template slot-scope="{row,$index}">
                         <el-link type="primary" :underline="false" @click="handleCheck(row,$index)">
@@ -90,15 +97,17 @@
                 </el-form-item>
                 <el-form-item label="城市封面图" prop="cityCoverImage">
                     <UploadFile ref="cityCoverImage" :multiple="false" :limit="1" :file-list.sync="dialog.form.cityCoverImage" accept=".jpg,.png,.jpeg">
-                        <ul>
-                            <li>格式：png/jpg</li>
-                        </ul>
+                        <li>格式：png/jpg</li>
+                        <li>图片分辨率：550px*880px</li>
                     </UploadFile>
                 </el-form-item>
                 <template v-if="optType == 'check'">
                     <el-form-item label="审核状态" prop="checkState">
-                        <el-select v-model="dialog.form.checkState" placeholder="请选择审核状态">
+                        <el-select v-model="dialog.form.checkState" placeholder="请选择审核状态" v-if="dialog.form.checkState === 2">
                             <el-option v-for="(item, index) in checkStateList" :key="index" :value="item.value" :label="item.label"></el-option>
+                        </el-select>
+                        <el-select v-model="dialog.form.checkState" placeholder="请选择审核状态" v-else>
+                            <el-option v-for="(item, index) in checkStateList.slice(0, 5)" :key="index" :value="item.value" :label="item.label"></el-option>
                         </el-select>
                     </el-form-item>
                     <el-form-item label="驳回原因" v-if="dialog.form.checkState == 3" prop="rejectDesc">
@@ -210,15 +219,18 @@ export default {
         queryHallList() {
             const params = {
                 pageNum: 1,
-                pageSize: 99
+                pageSize: 20
             }
             api.queryHallList(params).then(res => {
                 this.hallList = res.data
             })
         },
-        initData () {
+        initData (checkState = null) {
             this.loading = true;
             const params = this._parseFilter()
+            if (checkState !== null) {
+                params.checkState = checkState
+            }
             api.queryHallCityList({
                 pageSize: 10,
                 pageNum: 1,
@@ -249,6 +261,9 @@ export default {
                 this.$set(this.dialog.form, 'username', res.data.username)
                 this.$set(this.dialog.form, 'password', res.data.password)
             })
+        },
+        checkAgin() {
+            this.initData(6)
         },
         async handleAdd (row) {
             const form = JSON.parse(JSON.stringify(baseForm));

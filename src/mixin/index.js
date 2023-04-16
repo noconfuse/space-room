@@ -33,6 +33,10 @@ export default {
                     value: 5,
                     label: '已下架'
                 },
+                {
+                    value: 6,
+                    label: '重新审核'
+                },
             ]
         }
     },
