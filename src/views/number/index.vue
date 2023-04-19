@@ -101,7 +101,6 @@ export default {
     },
     methods: {
         link(v) {
-            console.log(v, 9999)
             this.$router.push({
                 name: 'numberEdit',
                 query: {

@@ -1,10 +1,10 @@
 <template>
     <div class="search-criteria">
         <div class="header">
-            <div class="title">筛选查询</div>
+            <div class="title">条件筛选</div>
             <div class="opt">
                 <el-button type="primary" @click="handleSearch">查询</el-button>
-                <el-button plain @click="handleReset">重置</el-button>
+                <el-button plain @click="handleReset">清除</el-button>
             </div>
         </div>
         <div class="search-form">
@@ -18,7 +18,7 @@
                         <!-- 选择框 -->
                         <template v-if="item.type == 'select'">
                             <el-select v-model="item.value" :placeholder="item.placeholder" clearable :multiple="item.multiple || false" :filterable="item.filterable || false" collapse-tags @change="(val) => { handleSelectChange(key,val) }">
-                                <el-option v-for="option in item.options" :key="option.uuid" :label="option.lableDesc" :value="option.uuid" />
+                                <el-option v-for="option in item.options" :key="option.value" :label="option.label" :value="option.value" />
                             </el-select>
                         </template>
                         <!-- 日期选择器 -->

@@ -1,17 +1,31 @@
 <template>
     <div class="app-container">
+        <div class="citys-title">
+            <div class="left">待审核城市列表</div>
+            <div class="right">
+                <el-input placeholder="请输入搜索内容" v-model="searchVal" class="input-with-select">
+                    <el-select class="search-input" v-model="selectVal" slot="prepend" placeholder="搜索项">
+                        <el-option label="中文城市名称" value="cityName"></el-option>
+                        <el-option label="英文城市名称" value="cityNameEn"></el-option>
+                        <el-option label="作者" value="authorName"></el-option>
+                        <el-option label="备注" value="rejectDesc"></el-option>
+                    </el-select>
+                    <i slot="suffix" class="el-input__icon el-icon-search"></i>
+                </el-input>
+            </div>
+        </div>
         <SearchCriteria :filter="filter" @search="initData" />
         <div class="table-list">
-            <div class="list-page-operation">
+            <!-- <div class="list-page-operation">
                 <div class="l">
                     <el-button type="success" @click="checkAgin">重新审核区域</el-button>
                 </div>
                 <div class="r">
                     <el-button type="success" @click="handleAdd()">添加城市资源库</el-button>
                 </div>
-            </div>
+            </div> -->
             <el-table ref="multipleTable" v-loading="loading" :data="tableData" border style="width: 100%" row-key="uuid" :default-expand-all="false">
-                <el-table-column prop="linkUrl" label="城市封面图" align="left" width="120">
+                <!-- <el-table-column prop="linkUrl" label="城市封面图" align="left" width="120">
                     <template slot-scope="{row}">
                         <el-image 
                             style="width: 100px; height: 100px"
@@ -19,14 +33,20 @@
                             :preview-src-list="[row.cityCoverImage]">
                         </el-image>
                     </template>
-                </el-table-column>
-                <el-table-column prop="cityName" label="城市名称" align="left" min-width="200" />
-                <el-table-column prop="cityNameEn" label="城市名称英文" align="left" min-width="200" />
-                <el-table-column prop="cityIntroduce" label="城市简介" align="left" min-width="200" />
-                <el-table-column prop="cityIntroduceEn" label="城市简介英文" align="left" min-width="200" />
-                <el-table-column prop="checkState" label="状态" align="left" width="120">
+                </el-table-column> -->
+                <el-table-column prop="cityName" label="中文城市名称" align="left" />
+                <el-table-column prop="cityNameEn" label="英文城市名称" align="left" />
+                <el-table-column prop="exhibitionHallUuid" label="所属展馆" align="left">
                     <template slot-scope="{row}">
-                        {{ checkStateList.filter(x => x.value === row.checkState)[0].label }}
+                        {{ hallList.find(x => x.value === row.exhibitionHallUuid) ? hallList.find(x => x.value === row.exhibitionHallUuid).label : '' }}
+                    </template>
+                </el-table-column>
+                <el-table-column prop=" " label="所属国家/地区" align="left" />
+                <el-table-column prop="authorName" label="作者" align="left" />
+                <el-table-column prop="rejectDesc" label="备注" align="left" />
+                <el-table-column prop="checkState" label="状态" align="left">
+                    <template slot-scope="{row}">
+                        {{ shCheckStateList.find(x => x.value === row.checkState) ? shCheckStateList.find(x => x.value === row.checkState).label : '' }}
                     </template>
                 </el-table-column>
                 <el-table-column label="操作" align="center" width="140" fixed="right">
@@ -104,10 +124,10 @@
                 <template v-if="optType == 'check'">
                     <el-form-item label="审核状态" prop="checkState">
                         <el-select v-model="dialog.form.checkState" placeholder="请选择审核状态" v-if="dialog.form.checkState === 2">
-                            <el-option v-for="(item, index) in checkStateList" :key="index" :value="item.value" :label="item.label"></el-option>
+                            <el-option v-for="(item, index) in shCheckStateList" :key="index" :value="item.value" :label="item.label"></el-option>
                         </el-select>
                         <el-select v-model="dialog.form.checkState" placeholder="请选择审核状态" v-else>
-                            <el-option v-for="(item, index) in checkStateList.slice(0, 5)" :key="index" :value="item.value" :label="item.label"></el-option>
+                            <el-option v-for="(item, index) in shCheckStateList" :key="index" :value="item.value" :label="item.label"></el-option>
                         </el-select>
                     </el-form-item>
                     <el-form-item label="驳回原因" v-if="dialog.form.checkState == 3" prop="rejectDesc">
@@ -129,6 +149,20 @@ const baseForm = {
     sortNum: 1,
     sts: 0
 };
+const shCheckStateList = [
+    {
+        value: 0,
+        label: '未提交场景'
+    },
+    {
+        value: 1,
+        label: '待审核'
+    },
+    {
+        value: 3,
+        label: '已驳回'
+    },
+]
 export default {
     name: 'Menu',
     components: {
@@ -143,18 +177,27 @@ export default {
             loading: true,
             filter: {
                 cityCode: {
-                    type: 'input',
-                    label: '城市code',
+                    type: 'select',
+                    label: '所属展馆',
                     value: '',
-                    placeholder: '请选择城市code',
+                    placeholder: '请选择所属展馆',
                     filterable: true,
+                    options: []
                 },
                 cityName: {
                     type: 'input',
-                    label: '城市名称',
+                    label: '所属国家/地区',
                     value: '',
-                    placeholder: '请选择城市名称',
+                    placeholder: '请输入所属国家/地区',
                     filterable: true,
+                },
+                checkState: {
+                    type: 'select',
+                    label: '状态',
+                    value: '',
+                    placeholder: '请选择状态',
+                    filterable: true,
+                    options: shCheckStateList
                 },
             },
             tableData: [],
@@ -205,7 +248,10 @@ export default {
                     ],
                 }
             },
-            hallList: []
+            hallList: [],
+            searchVal: '',
+            selectVal: '',
+            shCheckStateList
         };
     },
     computed: {
@@ -222,7 +268,12 @@ export default {
                 pageSize: 20
             }
             api.queryHallList(params).then(res => {
-                this.hallList = res.data
+                this.hallList = res.data || []
+                this.filter.cityCode.options = this.hallList.map(x => {
+                    x.value = x.uuid
+                    x.label = x.exhibitionHallName
+                    return x
+                })
             })
         },
         initData (checkState = null) {
@@ -419,5 +470,24 @@ export default {
 <style lang="scss" scoped>
 .link-list {
     justify-content: flex-end;
+}
+
+.citys-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+
+    .right {
+        width: 400px;
+    }
+}
+
+.search-input {
+    width: 120px;
+
+    ::v-deep .el-input__inner {
+        background-color: #fafafa
+    }
 }
 </style>

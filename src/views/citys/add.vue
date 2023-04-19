@@ -2,47 +2,73 @@
     <div v-loading="loading" class="app-container app-edit-container">
         <el-form ref="form" class="dialog-form vertical" :model="form" :rules="rules" label-width="136px">
             <div class="page-detail-section">
-                <h2>资料完善</h2>
+                <h2>添加城市资源库</h2>
                 <div class="content">
                     <el-row :gutter="20" type="flex">
                         <el-col :xs="24" :sm="12">
+                            <el-form-item label="城市封面图" prop="cityCoverImage">
+                                <UploadFile ref="cityCoverImage" :multiple="false" :limit="1" :file-list.sync="form.cityCoverImage" accept=".jpg,.png,.jpeg">
+                                    <li>格式：png/jpg</li>
+                                    <li>图片分辨率：550px*880px</li>
+                                </UploadFile>
+                            </el-form-item>
+                        </el-col>
+                        <el-col :xs="24" :sm="12">
+                            <el-form-item label=" " prop="exhibitionHallUuid">
+                                <el-input style="opacity: 0" placeholder=" "  />
+                            </el-form-item>
                             <el-form-item label="所属展馆" prop="exhibitionHallUuid">
-                                <el-select disabled v-model="form.exhibitionHallUuid" placeholder=" ">
+                                <el-select v-model="form.exhibitionHallUuid" placeholder="请选择展馆">
                                     <el-option v-for="(item, index) in hallList" :key="index" :value="item.uuid" :label="item.exhibitionHallName"></el-option>
                                 </el-select>
                             </el-form-item>
                         </el-col>
                         <el-col :xs="24" :sm="12">
-                            <el-form-item label="创作者名称" prop="authorName">
-                                <el-input v-model="form.authorName" placeholder=" "  />
-                            </el-form-item>
-                        </el-col>
-                        <el-col :xs="24" :sm="12">
                             <el-form-item label="中文城市名称" prop="cityName">
-                                <el-input disabled v-model="form.cityName" placeholder=" "  />
+                                <el-input v-model="form.cityName" placeholder="请输入内容"  />
                             </el-form-item>
                         </el-col>
                         <el-col :xs="24" :sm="12">
-                            <el-form-item label="联系邮箱" prop="authorEmail">
-                                <el-input v-model="form.authorEmail" placeholder=" "  />
+                            <el-form-item label="创作者账号" prop="username">
+                                <div style="display: flex;">
+                                    <el-input v-model="form.username" placeholder="可手动设置账号"  /><el-button type="primary" style="margin-left: 10px" @click="randomAccount" v-if="optType != 'check'">随机生成</el-button>
+                                </div>
                             </el-form-item>
                         </el-col>
                         <el-col :xs="24" :sm="12">
                             <el-form-item label="英文城市名称" prop="cityNameEn">
-                                <el-input disabled v-model="form.cityNameEn" placeholder=" "  />
+                                <el-input v-model="form.cityNameEn" placeholder="请输入内容"  />
                             </el-form-item>
                         </el-col>
                         <el-col :xs="24" :sm="12">
-                            <el-form-item label="联系电话" prop="authorPhone">
-                                <el-input v-model="form.authorPhone" placeholder=" "  />
+                            <el-form-item label="密码" prop="password">
+                                <el-input v-model="form.password" placeholder="可手动设置密码"  />
                             </el-form-item>
                         </el-col>
                         <el-col :xs="24" :sm="12">
-                            
+                            <el-form-item label="中文城市简介" prop="cityIntroduce">
+                                <el-input type="textarea" :rows="5" maxlength="100" show-word-limit v-model="form.cityIntroduce" placeholder="请输入内容"  />
+                            </el-form-item>
                         </el-col>
                         <el-col :xs="24" :sm="12">
+                            <el-form-item label="创作者名称" prop="authorName">
+                                <el-input disabled v-model="form.authorName" placeholder="创建后由创作者提交"  />
+                            </el-form-item>
                             <el-form-item label="所属机构" prop="mechanismName">
-                                <el-input v-model="form.mechanismName" placeholder="请输入所属机构"  />
+                                <el-input disabled v-model="form.mechanismName" placeholder="创建后由创作者提交"  />
+                            </el-form-item>
+                        </el-col>
+                        <el-col :xs="24" :sm="12">
+                            <el-form-item label="英文城市简介" prop="cityIntroduceEn">
+                                <el-input type="textarea" :rows="5" maxlength="500" show-word-limit v-model="form.cityIntroduceEn" placeholder="请输入内容"  />
+                            </el-form-item>
+                        </el-col>
+                        <el-col :xs="24" :sm="12">
+                            <el-form-item label="联系邮箱" prop="authorEmail">
+                                <el-input disabled v-model="form.authorEmail" placeholder="创建后由创作者提交"  />
+                            </el-form-item>
+                            <el-form-item label="联系电话" prop="authorPhone">
+                                <el-input disabled v-model="form.authorPhone" placeholder="创建后由创作者提交"  />
                             </el-form-item>
                         </el-col>
                         <!-- <el-col :xs="24" :sm="12">
@@ -91,17 +117,45 @@ export default {
             loading: false,
             form: {},
             rules: {
-                menuName: [
+                cityCoverImage: [
                     {
                         required: true,
-                        message: '请输入中文名称',
+                        message: '请选择城市封面图',
                         trigger: 'blur'
                     }
                 ],
-                menuNameEn: [
+                exhibitionHallUuid: [
                     {
                         required: true,
-                        message: '请输入英文名称',
+                        message: '请选择所属展馆',
+                        trigger: 'blur'
+                    }
+                ],
+                cityName: [
+                    {
+                        required: true,
+                        message: '请输入中文城市名称',
+                        trigger: 'blur'
+                    }
+                ],
+                username: [
+                    {
+                        required: true,
+                        message: '请输入创作者账号',
+                        trigger: 'blur'
+                    }
+                ],
+                cityNameEn: [
+                    {
+                        required: true,
+                        message: '请输入英文城市名称',
+                        trigger: 'blur'
+                    }
+                ],
+                password: [
+                    {
+                        required: true,
+                        message: '请输入密码',
                         trigger: 'blur'
                     }
                 ],
@@ -138,19 +192,27 @@ export default {
                 this.hallList = res.data
             })
         },
-        async initData () {
-            api.queryDetailByUser().then(res => {
-                this.form = res.data
-            })
-        },
         handleCancel () {
             this.$router.go(-1);
         },
+        randomAccount() {
+            api.addExhibitHallCityUser().then(res => {
+                res.data = res.data || {}
+                this.$set(this.form, 'username', res.data.username)
+                this.$set(this.form, 'password', res.data.password)
+            })
+        },
         async handleConfirm () {
-            api.putHallCityList(this.form).then(res => {
-                if (res.code === '0000') {
-                    this.$message.success('城市信息已提交')
-                    this.initData()
+            this.$refs.form.validate(valid => {
+                if (valid) {
+                    const form = JSON.parse(JSON.stringify(this.form))
+                    form.cityCoverImage = form.cityCoverImage && form.cityCoverImage[0] ? form.cityCoverImage[0].url : ''
+                    api.putHallCityList(form).then(res => {
+                        if (res.code === '0000') {
+                            this.$message.success('城市信息已提交')
+                            // this.$router.push('')
+                        }
+                    })
                 }
             })
         }
