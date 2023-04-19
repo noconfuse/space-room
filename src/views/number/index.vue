@@ -1,48 +1,33 @@
 <template>
     <div class="app-container">
-        <SearchCriteria :filter="filter" @search="initData" />
-        <div class="table-list">
-            <div class="list-page-operation">
-                <div class="l" />
-                <div class="r">
-                    <el-button type="success" @click="handleAdd()">添加展馆</el-button>
-                </div>
-            </div>
-            <el-table ref="multipleTable" v-loading="loading" :data="tableData" border style="width: 100%" row-key="uuid" :default-expand-all="false">
-                <el-table-column prop="exhibitionHallName" label="展馆名称" align="left" min-width="200" />
-                <el-table-column prop="exhibitionHallNameEn" label="展馆名称英文" align="left" min-width="200" />
-                <el-table-column label="操作" align="center" width="140" fixed="right">
-                    <template slot-scope="{row,$index}">
-                        <el-link type="primary" :underline="false" @click="handleEdit(row,$index)">
-                            编辑
-                        </el-link>
-                        <el-link type="danger" style="margin-left: 10px" :underline="false" @click="handleDel(row,$index)">
-                            删除
-                        </el-link>
-                    </template>
-                </el-table-column>
-            </el-table>
+        <h2>游览入口设置</h2>
+        <div class="hall-wrapper">
+            <ul class="hall-list">
+                <li @click="link('A')">A</li>
+                <li @click="link('B')">B</li>
+                <li @click="link('C')">C</li>
+            </ul>
+            <ul class="hall-list">
+                <li style="opacity: 0"></li>
+                <li @click="link('D')">D</li>
+                <li style="opacity: 0"></li>
+            </ul>
+            <ul class="hall-list">
+                <li @click="link('E')">E</li>
+                <li @click="link('F')">F</li>
+                <li @click="link('G')">G</li>
+            </ul>
+            <ul class="hall-list">
+                <li style="opacity: 0"></li>
+                <li style="opacity: 0"></li>
+                <li style="opacity: 0"></li>
+            </ul>
+            <ul class="hall-list">
+                <li @click="link('H')">H</li>
+                <li @click="link('I')">I</li>
+                <li @click="link('J')">J</li>
+            </ul>
         </div>
-        <Dialog :dialog="dialog" @confirm="handleConfirm">
-            <el-form :ref="dialog.ref" :model="dialog.form" :rules="dialog.rules" label-width="120px">
-                <el-form-item label="展馆名称" prop="exhibitionHallName">
-                    <el-input v-model="dialog.form.exhibitionHallName" placeholder="请输入展馆名称"  />
-                </el-form-item>
-                <el-form-item label="展馆名称英文" prop="exhibitionHallNameEn">
-                    <el-input v-model="dialog.form.exhibitionHallNameEn" placeholder="请输入展馆名称英文"  />
-                </el-form-item>
-                <el-form-item label="展馆code" prop="exhibitionHallCode">
-                    <el-input v-model="dialog.form.exhibitionHallCode" placeholder="请输入展馆code"  />
-                </el-form-item>
-                <el-form-item label="背景音乐" prop="linkUrl">
-                    <UploadFile ref="exhibitionBgsoundUrl" :multiple="false" :limit="1" :file-list.sync="dialog.form.exhibitionBgsoundUrl" accept=".mp3">
-                        <ul>
-                            <li>格式：mp3</li>
-                        </ul>
-                    </UploadFile>
-                </el-form-item>
-            </el-form>
-        </Dialog>
     </div>
 </template>
 
@@ -115,6 +100,15 @@ export default {
         this.initData();
     },
     methods: {
+        link(v) {
+            console.log(v, 9999)
+            this.$router.push({
+                name: 'numberEdit',
+                query: {
+                    name: v
+                }
+            })
+        },
         initData () {
             this.loading = true;
             const params = this._parseFilter()
@@ -259,7 +253,39 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-.link-list {
-    justify-content: flex-end;
+.app-container {
+    h2 {
+        font-size: 20px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid #999;
+    }
+}
+
+.hall-wrapper {
+    display: flex;
+}
+
+.hall-list {
+    padding-left: 0;
+
+    li {
+        margin: 0 20px 40px;
+        width: 80px;
+        height: 80px;
+        border: 1px solid #999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #000;
+        cursor: pointer;
+        background: #fff;
+        border-radius: 4px;
+
+        &:hover {
+            background: rgb(64, 158, 255);
+            border-color: rgb(64, 158, 255);
+            color: #fff;
+        }
+    }
 }
 </style>

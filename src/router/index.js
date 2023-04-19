@@ -49,6 +49,19 @@ export const constantRoutes = [
         hidden: true
     },
     {
+        path: '/hall',
+        component: map.get('Layout'),
+        redirect: '/hall/index',
+        children: [
+            {
+                path: 'index',
+                name: 'index',
+                component: () => import('@/views/hall/index')
+            },
+        ],
+        hidden: true
+    },
+    {
         path: '/subPage',
         component: map.get('Layout'),
         redirect: '/subPage/number',
@@ -57,6 +70,11 @@ export const constantRoutes = [
                 path: 'number',
                 name: 'number',
                 component: () => import('@/views/number/index')
+            },
+            {
+                path: 'numberEdit',
+                name: 'numberEdit',
+                component: () => import('@/views/number/edit')
             },
             {
                 path: 'search',
@@ -80,6 +98,11 @@ export const constantRoutes = [
                 path: 'index',
                 name: 'index',
                 component: () => import('@/views/citys/index')
+            },
+            {
+                path: 'add',
+                name: 'add',
+                component: () => import('@/views/citys/add')
             },
         ],
         hidden: true
