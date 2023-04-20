@@ -1,45 +1,65 @@
 <template>
     <div class="app-container">
+        <div class="title-form">
+            <div class="left">
+                <span>展馆名称</span>
+                <el-input v-model="hallItem.exhibitionHallName" :disabled="!isEditName"></el-input>
+                <el-button type="primary" @click="isEditName = true" v-if="!isEditName">编辑</el-button>
+                <el-button type="primary" @click="editName" v-else>确认</el-button>
+            </div>
+            <div class="right">
+                <span>背景音设置</span>
+                <audio class="audio" v-if="hallItem.exhibitionBgsoundUrl" :src="hallItem.exhibitionBgsoundUrl" controls="controls"></audio>
+                <el-button @click="deleteAudio" v-if="hallItem.exhibitionBgsoundUrl" type="danger" class="upload-btn">
+                    删除
+                </el-button>
+                <el-button v-else type="primary" class="upload-btn">
+                    上传
+                    <UploadFile ref="imageUrl" :multiple="false" :limit="1" :file-list.sync="audioUrl" accept=".mp3" @update:fileList="uploadAudio"></UploadFile>
+                </el-button>
+            </div>
+        </div>
+        <div class="citys-title">
+            <div class="left">城市列表</div>
+            <div class="right">
+                <el-input placeholder="请输入搜索内容" v-model="searchVal" class="input-with-select">
+                    <el-select class="search-input" v-model="selectVal" slot="prepend" placeholder="搜索项">
+                        <el-option label="中文城市名称" value="cityName"></el-option>
+                        <el-option label="英文城市名称" value="cityNameEn"></el-option>
+                        <el-option label="作者" value="authorName"></el-option>
+                    </el-select>
+                    <i slot="suffix" class="el-input__icon el-icon-search"></i>
+                </el-input>
+            </div>
+        </div>
         <SearchCriteria :filter="filter" @search="initData" />
         <div class="table-list">
-            <div class="list-page-operation">
-                <div class="l" />
-                <div class="r">
-                    <el-button type="success" @click="handleAdd()">添加菜单</el-button>
-                </div>
-            </div>
             <el-table ref="multipleTable" v-loading="loading" :data="tableData" border style="width: 100%" row-key="uuid" :default-expand-all="false">
-                <el-table-column prop="menuName" label="中文名称" align="left" min-width="200" />
-                <el-table-column prop="menuNameEn" label="英文名称" align="left" min-width="200" />
-                <el-table-column prop="linkUrl" label="跳转链接" align="left" min-width="200" />
+                <el-table-column prop="cityName" label="中文城市名称" align="left" />
+                <el-table-column prop="cityNameEn" label="英文城市名称" align="left" />
+                <el-table-column prop="exhibitionHallUuid" label="所属展馆" align="left">
+                    <template slot-scope="{row}">
+                        {{ hallList.find(x => x.value === row.exhibitionHallUuid) ? hallList.find(x => x.value === row.exhibitionHallUuid).label : '' }}
+                    </template>
+                </el-table-column>
+                <el-table-column prop=" " label="所属国家/地区" align="left" />
+                <el-table-column prop="authorName" label="作者" align="left" />
+                <el-table-column prop="lastUpdatedTime" label="更新时间" align="left" />
+                <el-table-column prop="sortNum" label="排序值" align="left" />
+                <el-table-column prop="linkUrl" label="展出状态" align="left" width="120">
+                    <template slot-scope="{row}">
+                        <el-switch v-model="row.displaySwitch" :active-value="0" :inactive-value="1" @change="itemChange(row)"></el-switch>
+                    </template>
+                </el-table-column>
                 <el-table-column label="操作" align="center" width="140" fixed="right">
                     <template slot-scope="{row,$index}">
-                        <el-link type="primary" :underline="false" @click="handleEdit(row,$index)">
-                            编辑
-                        </el-link>
-                        <el-link type="danger" style="margin-left: 10px" :underline="false" @click="handleDel(row,$index)">
-                            删除
+                        <el-link type="primary" :underline="false" @click="handleCheck(row,$index)">
+                            查看详情
                         </el-link>
                     </template>
                 </el-table-column>
             </el-table>
         </div>
-        <Dialog :dialog="dialog" @confirm="handleConfirm">
-            <el-form :ref="dialog.ref" :model="dialog.form" :rules="dialog.rules" label-width="100px">
-                <el-form-item label="中文名称" prop="menuName">
-                    <el-input v-model="dialog.form.menuName" placeholder="请输入中文名称"  />
-                </el-form-item>
-                <el-form-item label="英文名称" prop="menuNameEn">
-                    <el-input v-model="dialog.form.menuNameEn" placeholder="请输入英文名称"  />
-                </el-form-item>
-                <el-form-item label="跳转地址" prop="linkUrl">
-                    <el-input v-model="dialog.form.linkUrl" placeholder="请输入跳转地址"  />
-                </el-form-item>
-                <el-form-item label="排序" prop="sortNum">
-                    <el-input-number v-model="dialog.form.sortNum" placeholder=""  />
-                </el-form-item>
-            </el-form>
-        </Dialog>
     </div>
 </template>
 
@@ -47,30 +67,53 @@
 import api from '@/api/index';
 import SearchCriteria from '@/components/SearchCriteria';
 import Dialog from '@/components/Dialog';
-const baseForm = {}
+import UploadFile from '@/components/UploadPic';
+
+const baseForm = {
+    sortNum: 1,
+    sts: 0
+};
+const shCheckStateList = [
+    {
+        value: 0,
+        label: '未提交场景'
+    },
+    {
+        value: 1,
+        label: '待审核'
+    },
+    {
+        value: 3,
+        label: '已驳回'
+    },
+]
 export default {
     name: 'Menu',
     components: {
         SearchCriteria,
-        Dialog
+        Dialog,
+        UploadFile
     },
     data () {
         return {
+            showConfirmBtn: false,
+            showCheckBtn: false,
             loading: true,
             filter: {
-                menuName: {
+                cityName: {
                     type: 'input',
-                    label: '中文名称',
+                    label: '所属国家/地区',
                     value: '',
-                    placeholder: '请选择中文名称',
+                    placeholder: '请输入所属国家/地区',
                     filterable: true,
                 },
-                menuNameEn: {
-                    type: 'input',
-                    label: '英文名称',
+                checkState: {
+                    type: 'select',
+                    label: '状态',
                     value: '',
-                    placeholder: '请选择英文名称',
+                    placeholder: '请选择状态',
                     filterable: true,
+                    options: shCheckStateList
                 },
             },
             tableData: [],
@@ -80,143 +123,124 @@ export default {
                 title: '',
                 show: false,
                 ref: 'form',
-                form: {},
+                form: {
+                },
                 btnLoading: false,
                 rules: {
-                    menuName: [
+                    exhibitionHallUuid: [
                         {
                             required: true,
-                            message: '请输入中文名称',
+                            message: '请选择展馆',
                             trigger: 'blur'
                         }
                     ],
-                    menuNameEn: [
+                    cityName: [
                         {
                             required: true,
-                            message: '请输入英文名称',
+                            message: '请输入城市名称',
                             trigger: 'blur'
+                        }
+                    ],
+                    cityNameEn: [
+                        {
+                            required: true,
+                            message: '请输入城市名称英文',
+                            trigger: 'blur'
+                        }
+                    ],
+                    username: [
+                        {
+                            required: true,
+                            message: '请输入账号',
+                            trigger: 'change'
+                        }
+                    ],
+                    password: [
+                        {
+                            required: true,
+                            message: '请输入密码',
+                            trigger: 'change'
                         }
                     ],
                 }
             },
-            isLink: [
-                {
-                    lableDesc: '否',
-                    uuid: 0
-                },
-                {
-                    lableDesc: '是',
-                    uuid: 1
-                }
-            ],
-            hidden: [
-                {
-                    lableDesc: '隐藏',
-                    uuid: 0
-                },
-                {
-                    lableDesc: '显示',
-                    uuid: 1
-                }
-            ],
-            state: [
-                {
-                    lableDesc: '停用',
-                    uuid: 0
-                },
-                {
-                    lableDesc: '正常',
-                    uuid: 1
-                }
-            ],
-            noCache: [
-                {
-                    lableDesc: '缓存',
-                    uuid: 0
-                },
-                {
-                    lableDesc: '不缓存',
-                    uuid: 1
-                }
-            ],
-            breadcrumb: [
-                {
-                    lableDesc: '隐藏',
-                    uuid: 0
-                },
-                {
-                    lableDesc: '展示',
-                    uuid: 1
-                }
-            ],
-            component: [
-                {
-                    lableDesc: 'Layout',
-                    uuid: 'Layout'
-                },
-                {
-                    lableDesc: 'Blank',
-                    uuid: 'Blank'
-                }
-            ]
+            hallList: [],
+            searchVal: '',
+            selectVal: '',
+            shCheckStateList,
+            hallItem: {},
+            audioUrl: [],
+            isEditName: false
         };
     },
     computed: {
-        menuTypeName () {
-            let name = '';
-            const menuType = this.dialog.form.menuType;
-            if (menuType) {
-                name = this.menuType.find(elem => elem.uuid == menuType)?.lableDesc || '';
-            }
-            return name;
-        },
-        menuType () {
-            const dict = [
-                {
-                    lableDesc: '目录',
-                    uuid: 1,
-                    disabled: false
-                },
-                {
-                    lableDesc: '菜单',
-                    uuid: 2,
-                    disabled: false
-                },
-                {
-                    lableDesc: '按钮',
-                    uuid: 3,
-                    disabled: false
-                }
-            ];
-            if (this.optType == 'edit') {
-                if (this.dialog.form.menuType == '3') {
-                    dict[0].disabled = true;
-                    dict[1].disabled = true;
-                } else {
-                    dict[2].disabled = true;
-                }
-            }
-            return dict;
-        },
-        disabledParentMenu () {
-            let bool = false;
-            if (this.optType == 'edit' && this.dialog.form.menuType == '3' || this.optType == 'add_sub') {
-                bool = true;
-            }
-            return bool;
-        }
+        
     },
     async created () {
         this.initData();
+        this.queryHallList()
     },
     methods: {
-        initData () {
+        itemChange(row) {
+            api.putHallCityList(row).then(res => {
+                if (res.code === '0000') {
+                    this.$message.success('操作成功')
+                    this.initData();
+                }
+            })
+        },
+        deleteAudio(v) {
+            this.$syncConfirm({
+                message: '是否删除背景音乐?',
+                confirmFn: async () => {
+                    this.hallItem.exhibitionBgsoundUrl = ''
+                    api.putHallList(this.hallItem)
+                },
+            });
+        },
+        uploadAudio(v) {
+            if (v && v[0]) {
+                this.hallItem.exhibitionBgsoundUrl = v[0].url
+                api.putHallList(this.hallItem).then(res => {
+                    if (res.code === '0000') {
+                        this.$message.success('操作成功')
+                    }
+                })
+            }
+        },
+        editName() {
+            api.putHallList(this.hallItem).then(res => {
+                if (res.code === '0000') {
+                    this.$message.success('操作成功')
+                    this.isEditName = false
+                }
+            })
+        },
+        queryHallList() {
+            const params = {
+                pageNum: 1,
+                pageSize: 20
+            }
+            api.queryHallList(params).then(res => {
+                this.hallList = res.data || []
+                // this.filter.cityCode.options = this.hallList.map(x => {
+                //     x.value = x.uuid
+                //     x.label = x.exhibitionHallName
+                //     return x
+                // })
+                this.hallItem = this.hallList[0]
+            })
+        },
+        initData (checkState = null) {
             this.loading = true;
             const params = this._parseFilter()
-            api.queryMenuList({
+            if (checkState !== null) {
+                params.checkState = checkState
+            }
+            api.queryHallCityList({
                 pageSize: 10,
                 pageNum: 1,
-                ...params,
+                ...params
             }).then((res) => {
                 const { data = [] } = res;
                 if (data && data.length) {
@@ -235,26 +259,47 @@ export default {
         handleSearch () {
             this.initData();
         },
+        randomAccount() {
+            api.addExhibitHallCityUser().then(res => {
+                res.data = res.data || {}
+                // this.dialog.form.username = res.data.username
+                // this.dialog.form.password = res.data.password
+                this.$set(this.dialog.form, 'username', res.data.username)
+                this.$set(this.dialog.form, 'password', res.data.password)
+            })
+        },
+        checkAgin() {
+            this.initData(6)
+        },
         async handleAdd (row) {
             const form = JSON.parse(JSON.stringify(baseForm));
-            if (row && row.menuType) {
+            if (row && row.uuid) {
                 this.optType = 'add_sub';
-                form.parentUuid = row.uuid;
             } else {
                 this.optType = 'add';
             }
-            this.dialog.title = '添加菜单';
+            this.dialog.title = '添加城市资源库';
+            this.showConfirmBtn = true;
+            this.showCheckBtn = false;
             this.dialog.show = true;
             this.$nextTick(() => {
                 this.dialog.form = form;
             });
         },
+        async handleCheck (row, index) {
+            this.$router.push('/citys3d?uuid=' + row.uuid)
+        },
         async handleEdit (row, index) {
             this.optType = 'edit';
-            this.dialog.title = '编辑菜单';
+            this.dialog.title = '编辑城市资源库';
+            this.showConfirmBtn = true;
+            this.showCheckBtn = false;
             this.dialog.show = true;
             this.$nextTick(() => {
                 const data = JSON.parse(JSON.stringify(row));
+                if (data.cityCoverImage) {
+                    data.cityCoverImage = [{ url: data.cityCoverImage }]
+                }
                 this.dialog.form = data;
             });
         },
@@ -262,7 +307,7 @@ export default {
             this.$syncConfirm({
                 message: this.$tipsText.del,
                 confirmFn: async () => {
-                    return api.deleteMenuList(row.uuid);
+                    return api.deleteHallCityList(row.uuid);
                 },
                 confirmSuccessCallback: this.initData
             });
@@ -272,24 +317,45 @@ export default {
             this.dialog.btnLoading = false;
         },
         handleConfirm () {
-            const form = JSON.parse(JSON.stringify(this.dialog.form));
-            if (form.uuid) {
-                api.putMenuList(form).then(res => {
-                    if (res.code === '0000') {
-                        this.$message.success('修改成功')
-                        this.initData()
+            this.$refs[this.dialog.ref].validate(valid => {
+                if (valid) {
+                    const form = JSON.parse(JSON.stringify(this.dialog.form));
+                    form.cityCoverImage = form.cityCoverImage && form.cityCoverImage[0] ? form.cityCoverImage[0].url : ''
+                    if (form.uuid && this.optType == 'check') {
+                        api.checkInfoExhibitionHallCity(form).then(res => {
+                            if (res.code === '0000') {
+                                this.$message.success('审核成功')
+                                this.initData()
+                            }
+                            this.handleCloseForm();
+                        }).catch(err => {
+                            this.dialog.btnLoading = false
+                        })
+                        return
                     }
-                    this.handleCloseForm();
-                })
-            } else {
-                api.addMenuInfo(form).then(res => {
-                    if (res.code === '0000') {
-                        this.$message.success('新增成功')
-                        this.initData()
+                    if (form.uuid) {
+                        api.putHallCityList(form).then(res => {
+                            if (res.code === '0000') {
+                                this.$message.success('修改成功')
+                                this.initData()
+                            }
+                            this.handleCloseForm();
+                        }).catch(err => {
+                            this.dialog.btnLoading = false
+                        })
+                    } else {
+                        api.addHallCityInfo(form).then(res => {
+                            if (res.code === '0000') {
+                                this.$message.success('新增成功')
+                                this.initData()
+                            }
+                            this.handleCloseForm();
+                        }).catch(err => {
+                            this.dialog.btnLoading = false
+                        })
                     }
-                    this.handleCloseForm();
-                })
-            }
+                }
+            })
         },
         /**
          * 清空验证
@@ -302,7 +368,7 @@ export default {
             }
         },
         /**
-         * 菜单类型变化
+         * 城市资源库类型变化
          */
         handleMenuTypeChange () {
             this.dialog.form.component = '';
@@ -348,5 +414,75 @@ export default {
 <style lang="scss" scoped>
 .link-list {
     justify-content: flex-end;
+}
+
+.citys-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+
+    .right {
+        width: 400px;
+    }
+}
+
+.search-input {
+    width: 120px;
+
+    ::v-deep .el-input__inner {
+        background-color: #fafafa
+    }
+}
+
+.title-form {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    margin-bottom: 20px;
+
+    .left {
+        display: flex;
+        align-items: center;
+        flex: 1;
+
+        ::v-deep .el-input {
+            width: 200px;
+            margin: 0 20px;
+        }
+    }
+
+    .right {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        
+        span {
+            margin-right: 20px;
+        }
+    }
+
+    .audio {
+        width: 250px;
+        height: 28px;
+        margin-right: 20px;
+        border-radius: 0;
+    }
+
+    .upload-btn {
+        position: relative;
+        overflow: hidden;
+        cursor: pointer;
+    }
+
+    ::v-deep .upload-pic {
+        width: 100%;
+        height: 100%;
+        position: absolute;
+        left: 0;
+        top: 0;
+        opacity: 0;
+    }
 }
 </style>
