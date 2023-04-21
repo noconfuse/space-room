@@ -179,8 +179,12 @@ export default {
     async created () {
         this.initData();
         this.queryHallList()
+        this.queryCountryList()
     },
     methods: {
+        queryCountryList() {
+            api.queryCountryList(-1)
+        },
         itemChange(row) {
             api.putHallCityList(row).then(res => {
                 if (res.code === '0000') {

@@ -7,7 +7,7 @@
  * @Description: 系统基础接口
  */
 import request from '@/utils/request';
-import { API_PREFIX_BUSSINESS } from '@/utils/config';
+import { API_PREFIX_BUSSINESS, API_PREFIX_SYSTEM } from '@/utils/config';
 
 export default {
     //首页图片配置
@@ -211,5 +211,20 @@ export default {
             method: 'delete',
         });
     },
+    //删除媒体库
+    deleteMediaLibraryList: (uuid) => {
+        return request({
+            url: `${API_PREFIX_BUSSINESS}/info/media/library/delete/${uuid}`,
+            method: 'delete',
+        });
+    },
+    //根据父节点查询所有国家地区，根节点传-1
+    queryCountryList: (parentUuid) => {
+        return request({
+            url: `${API_PREFIX_SYSTEM}/area/queryCountryList/${parentUuid}`,
+            method: 'get',
+        });
+    },
 }
+
 
