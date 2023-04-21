@@ -1,14 +1,13 @@
 <template>
     <div class="app-container">
         <div class="citys-title">
-            <div class="left">待审核城市列表</div>
+            <div class="left">{{ $route.params.id == '12' ? '待审核城市列表' : '已审核城市列表'}}</div>
             <div class="right">
-                <el-input placeholder="请输入搜索内容" v-model="searchVal" class="input-with-select">
+                <el-input placeholder="请输入搜索内容" v-model="searchVal" class="input-with-select" @keyup.native.enter="initData">
                     <el-select class="search-input" v-model="selectVal" slot="prepend" placeholder="搜索项">
                         <el-option label="中文城市名称" value="cityName"></el-option>
                         <el-option label="英文城市名称" value="cityNameEn"></el-option>
                         <el-option label="作者" value="authorName"></el-option>
-                        <el-option label="备注" value="rejectDesc"></el-option>
                     </el-select>
                     <i slot="suffix" class="el-input__icon el-icon-search"></i>
                 </el-input>
@@ -43,99 +42,44 @@
                 </el-table-column>
                 <el-table-column prop=" " label="所属国家/地区" align="left" />
                 <el-table-column prop="authorName" label="作者" align="left" />
-                <el-table-column prop="rejectDesc" label="备注" align="left" />
-                <el-table-column prop="checkState" label="状态" align="left">
+                <el-table-column prop="lastUpdatedTime" label="更新时间" align="left" />
+                <el-table-column prop="rejectDesc" label="备注" align="left" v-if="$route.params.id == 12" />
+                <el-table-column prop="checkState" label="状态" align="left" v-if="$route.params.id == 12">
                     <template slot-scope="{row}">
                         {{ shCheckStateList.find(x => x.value === row.checkState) ? shCheckStateList.find(x => x.value === row.checkState).label : '' }}
                     </template>
                 </el-table-column>
-                <el-table-column label="操作" align="center" width="140" fixed="right">
+                <el-table-column prop="displaySwitch" label="展出状态" align="left" width="120" v-if="$route.params.id == 13">
+                    <template slot-scope="{row}">
+                        <el-switch v-model="row.displaySwitch" :active-value="0" :inactive-value="1" @change="itemChange(row)"></el-switch>
+                    </template>
+                </el-table-column>
+                <el-table-column label="更多操作" align="center" width="140" fixed="right" v-if="this.$route.params.id == 12">
                     <template slot-scope="{row,$index}">
                         <el-link type="primary" :underline="false" @click="handleCheck(row,$index)">
+                            场景预览
+                        </el-link>
+                        <el-link type="primary" style="margin-left: 10px" v-if="row.checkState == 1" :underline="false" @click="handleEdit(row,$index)">
                             审核
                         </el-link>
-                        <el-link type="primary" style="margin-left: 10px" :underline="false" @click="handleEdit(row,$index)">
-                            编辑
+                        <span class="el-link" style="margin-left: 10px; color: rgba(0, 0, 0, .3); cursor: not-allowed" v-else>
+                            审核
+                        </span>
+                    </template>
+                </el-table-column>
+                <el-table-column label="更多操作" align="center" width="160" fixed="right" v-if="this.$route.params.id == 13">
+                    <template slot-scope="{row,$index}">
+                        <el-link type="primary" :underline="false" @click="handleCheck(row,$index)">
+                            场景预览
                         </el-link>
-                        <el-link type="danger" style="margin-left: 10px" :underline="false" @click="handleDel(row,$index)">
-                            删除
+                        <el-link type="primary" style="margin-left: 10px" :underline="false" @click="handleDetail(row,$index)">
+                            查看详情
                         </el-link>
                     </template>
                 </el-table-column>
             </el-table>
+            <Pagination :pagination="pagination" @refresh="initData" />
         </div>
-        <Dialog :dialog="dialog" @confirm="handleConfirm" :showCheckBtn="showCheckBtn" :showConfirmBtn="showConfirmBtn">
-            <el-form :ref="dialog.ref" :model="dialog.form" :rules="dialog.rules" label-width="120px">
-                <el-form-item label="展馆" prop="exhibitionHallUuid">
-                    <el-select v-model="dialog.form.exhibitionHallUuid" placeholder="请选择展馆">
-                        <el-option v-for="(item, index) in hallList" :key="index" :value="item.uuid" :label="item.exhibitionHallName"></el-option>
-                    </el-select>
-                </el-form-item>
-                <el-form-item label="城市名称" prop="cityName">
-                    <el-input v-model="dialog.form.cityName" placeholder="请输入城市名称"  />
-                </el-form-item>
-                <el-form-item label="城市名称英文" prop="cityNameEn">
-                    <el-input v-model="dialog.form.cityNameEn" placeholder="请输入城市名称英文"  />
-                </el-form-item>
-                <el-form-item label="城市简介" prop="cityIntroduce">
-                    <el-input v-model="dialog.form.cityIntroduce" placeholder="请输入城市简介"  />
-                </el-form-item>
-                <el-form-item label="城市简介英文" prop="cityIntroduceEn">
-                    <el-input v-model="dialog.form.cityIntroduceEn" placeholder="请输入城市简介英文"  />
-                </el-form-item>
-                <el-form-item label="城市code" prop="cityCode">
-                    <el-input v-model="dialog.form.cityCode" placeholder="请输入城市code"  />
-                </el-form-item>
-                <el-form-item label="作者名称" prop="authorName">
-                    <el-input disabled v-model="dialog.form.authorName" placeholder="请输入作者名称"  />
-                </el-form-item>
-                <el-form-item label="作者手机" prop="authorPhone">
-                    <el-input disabled v-model="dialog.form.authorPhone" placeholder="请输入作者手机"  />
-                </el-form-item>
-                <el-form-item label="作者邮箱" prop="authorEmail">
-                    <el-input disabled v-model="dialog.form.authorEmail" placeholder="请输入作者邮箱"  />
-                </el-form-item>
-                <el-form-item label="所属机构" prop="mechanismName">
-                    <el-input disabled v-model="dialog.form.mechanismName" placeholder="请输入所属机构"  />
-                </el-form-item>
-                <el-form-item label="账号" prop="username">
-                    <div style="display: flex;">
-                        <el-input v-model="dialog.form.username" placeholder="请输入账号"  /><el-button type="primary" style="margin-left: 10px" @click="randomAccount" v-if="optType != 'check'">随机账号</el-button>
-                    </div>
-                </el-form-item>
-                <el-form-item label="密码" prop="password">
-                    <el-input v-model="dialog.form.password" placeholder="请输入密码"  />
-                </el-form-item>
-                <el-form-item label="排序值" prop="sortNum">
-                    <el-input-number v-model="dialog.form.sortNum" :controls="false" />
-                </el-form-item>
-                <el-form-item label="是否有效" prop="sts">
-                    <el-radio-group v-model="dialog.form.sts">
-                        <el-radio :label="0">是</el-radio>
-                        <el-radio :label="1">否</el-radio>
-                    </el-radio-group>
-                </el-form-item>
-                <el-form-item label="城市封面图" prop="cityCoverImage">
-                    <UploadFile ref="cityCoverImage" :multiple="false" :limit="1" :file-list.sync="dialog.form.cityCoverImage" accept=".jpg,.png,.jpeg">
-                        <li>格式：png/jpg</li>
-                        <li>图片分辨率：550px*880px</li>
-                    </UploadFile>
-                </el-form-item>
-                <template v-if="optType == 'check'">
-                    <el-form-item label="审核状态" prop="checkState">
-                        <el-select v-model="dialog.form.checkState" placeholder="请选择审核状态" v-if="dialog.form.checkState === 2">
-                            <el-option v-for="(item, index) in shCheckStateList" :key="index" :value="item.value" :label="item.label"></el-option>
-                        </el-select>
-                        <el-select v-model="dialog.form.checkState" placeholder="请选择审核状态" v-else>
-                            <el-option v-for="(item, index) in shCheckStateList" :key="index" :value="item.value" :label="item.label"></el-option>
-                        </el-select>
-                    </el-form-item>
-                    <el-form-item label="驳回原因" v-if="dialog.form.checkState == 3" prop="rejectDesc">
-                        <el-input v-model="dialog.form.rejectDesc" placeholder="请输入驳回原因"  />
-                    </el-form-item>
-                </template>
-            </el-form>
-        </Dialog>
     </div>
 </template>
 
@@ -144,6 +88,8 @@ import api from '@/api/index';
 import SearchCriteria from '@/components/SearchCriteria';
 import Dialog from '@/components/Dialog';
 import UploadFile from '@/components/UploadPic';
+import { pageSize, pageSizes } from '@/settings';
+import Pagination from '@/components/Pagination';
 
 const baseForm = {
     sortNum: 1,
@@ -168,15 +114,22 @@ export default {
     components: {
         SearchCriteria,
         Dialog,
-        UploadFile
+        UploadFile,
+        Pagination
     },
     data () {
         return {
+            pagination: { // 分页信息
+                page: 1,
+                size: pageSize,
+                pageSizes: pageSizes,
+                total: 0
+            },
             showConfirmBtn: false,
             showCheckBtn: false,
-            loading: true,
-            filter: {
-                cityCode: {
+            loading: false,
+            filterObj: {
+                exhibitionHallUuid: {
                     type: 'select',
                     label: '所属展馆',
                     value: '',
@@ -184,12 +137,13 @@ export default {
                     filterable: true,
                     options: []
                 },
-                cityName: {
-                    type: 'input',
+                cityContinent: {
+                    type: 'select',
                     label: '所属国家/地区',
                     value: '',
                     placeholder: '请输入所属国家/地区',
                     filterable: true,
+                    options: []
                 },
                 checkState: {
                     type: 'select',
@@ -199,7 +153,25 @@ export default {
                     filterable: true,
                     options: shCheckStateList
                 },
+                displaySwitch: {
+                    type: 'select',
+                    label: '展出状态',
+                    value: '',
+                    placeholder: '请选择展出状态',
+                    filterable: true,
+                    options: [
+                        {
+                            value: 0,
+                            label: '展出'
+                        },
+                        {
+                            value: 1,
+                            label: '隐藏'
+                        },
+                    ]
+                },
             },
+            filter: {},
             tableData: [],
             parentMenuList: [],
             optType: '',
@@ -258,10 +230,40 @@ export default {
         
     },
     async created () {
+        this.filter.exhibitionHallUuid = this.filterObj.exhibitionHallUuid
+        this.filter.cityContinent = this.filterObj.cityContinent
+        if (this.$route.params.id == 12) {
+            this.filter.checkState = this.filterObj.checkState
+        }
+
+        if (this.$route.params.id == 13) {
+            this.filter.displaySwitch = this.filterObj.displaySwitch
+        }
+
         this.initData();
         this.queryHallList()
+        this.queryCountryList()
     },
     methods: {
+        itemChange(row) {
+            api.putHallCityList(row).then(res => {
+                if (res.code === '0000') {
+                    this.$message.success('操作成功')
+                    this.initData();
+                }
+            })
+        },
+        queryCountryList() {
+            api.queryCountryList(-1).then(res=> {
+                if (res.data && res.data.length) {
+                    this.filter.cityContinent.options = res.data.map(x => {
+                        x.value = x.uuid
+                        x.label = x.name
+                        return x
+                    })
+                }
+            })
+        },
         queryHallList() {
             const params = {
                 pageNum: 1,
@@ -269,7 +271,7 @@ export default {
             }
             api.queryHallList(params).then(res => {
                 this.hallList = res.data || []
-                this.filter.cityCode.options = this.hallList.map(x => {
+                this.filter.exhibitionHallUuid.options = this.hallList.map(x => {
                     x.value = x.uuid
                     x.label = x.exhibitionHallName
                     return x
@@ -278,16 +280,22 @@ export default {
         },
         initData (checkState = null) {
             this.loading = true;
-            const params = this._parseFilter()
-            if (checkState !== null) {
-                params.checkState = checkState
+            let params = {}
+            if (this.selectVal && this.searchVal) {
+                params[this.selectVal] = this.searchVal
+            } else {
+                params = this._parseFilter()
+            }
+            if (this.$route.params.id == 13) {
+                params.checkState = 2
             }
             api.queryHallCityList({
-                pageSize: 10,
-                pageNum: 1,
+                pageNum: this.pagination.page,
+                pageSize: this.pagination.size,
                 ...params
             }).then((res) => {
                 const { data = [] } = res;
+                this.pagination.total = res.total
                 if (data && data.length) {
                     this.tableData = data
                 } else {
@@ -332,32 +340,14 @@ export default {
             });
         },
         async handleCheck (row, index) {
-            this.optType = 'check';
-            this.dialog.title = '审核城市资源库';
-            this.showConfirmBtn = false;
-            this.showCheckBtn = true;
-            this.dialog.show = true;
-            this.$nextTick(() => {
-                const data = JSON.parse(JSON.stringify(row));
-                if (data.cityCoverImage) {
-                    data.cityCoverImage = [{ url: data.cityCoverImage }]
-                }
-                this.dialog.form = data;
-            });
+            this.$router.push('/citys3d?uuid=' + row.uuid)
         },
-        async handleEdit (row, index) {
-            this.optType = 'edit';
-            this.dialog.title = '编辑城市资源库';
-            this.showConfirmBtn = true;
-            this.showCheckBtn = false;
-            this.dialog.show = true;
-            this.$nextTick(() => {
-                const data = JSON.parse(JSON.stringify(row));
-                if (data.cityCoverImage) {
-                    data.cityCoverImage = [{ url: data.cityCoverImage }]
-                }
-                this.dialog.form = data;
-            });
+        handleEdit (row, index) {
+            this.dialog.title = '审核城市资源库';
+            this.$router.push('/citys/add?uuid=' + row.uuid)
+        },
+        handleDetail (row, index) {
+            this.$router.push(`/citys/add?uuid=${row.uuid}&&type=detail`)
         },
         handleDel (row, index) {
             this.$syncConfirm({

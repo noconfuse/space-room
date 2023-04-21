@@ -225,6 +225,27 @@ export default {
             method: 'get',
         });
     },
+    //查询数字游览列表
+    queryPreviewList: (data) => {
+        return request({
+            url: `${API_PREFIX_BUSSINESS}/info/digital/preview/list`,
+            method: 'post',
+            data
+        });
+    },
+    //修改数字游览列表
+    updatePreviewList: (data) => {
+        return request({
+            url: `${API_PREFIX_BUSSINESS}/info/digital/preview/update/${data.uuid}`,
+            method: 'put',
+            data
+        });
+    },
+    //查询展馆城市配置详情
+    hallCityDetail: (uuid) => {
+        return request({
+            url: `${API_PREFIX_BUSSINESS}/info/exhibition/hall/city/detail/${uuid}`,
+            method: 'get',
+        });
+    },
 }
-
-

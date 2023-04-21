@@ -46,7 +46,7 @@
                 <el-table-column prop="authorName" label="作者" align="left" />
                 <el-table-column prop="lastUpdatedTime" label="更新时间" align="left" />
                 <el-table-column prop="sortNum" label="排序值" align="left" />
-                <el-table-column prop="linkUrl" label="展出状态" align="left" width="120">
+                <el-table-column prop="displaySwitch" label="展出状态" align="left" width="120">
                     <template slot-scope="{row}">
                         <el-switch v-model="row.displaySwitch" :active-value="0" :inactive-value="1" @change="itemChange(row)"></el-switch>
                     </template>
@@ -100,12 +100,13 @@ export default {
             showCheckBtn: false,
             loading: true,
             filter: {
-                cityName: {
-                    type: 'input',
+                cityContinent: {
+                    type: 'select',
                     label: '所属国家/地区',
                     value: '',
                     placeholder: '请输入所属国家/地区',
                     filterable: true,
+                    options: []
                 },
                 checkState: {
                     type: 'select',
@@ -183,7 +184,15 @@ export default {
     },
     methods: {
         queryCountryList() {
-            api.queryCountryList(-1)
+            api.queryCountryList(-1).then(res=> {
+                if (res.data && res.data.length) {
+                    this.filter.cityContinent.options = res.data.map(x => {
+                        x.value = x.uuid
+                        x.label = x.name
+                        return x
+                    })
+                }
+            })
         },
         itemChange(row) {
             api.putHallCityList(row).then(res => {
@@ -227,12 +236,7 @@ export default {
             }
             api.queryHallList(params).then(res => {
                 this.hallList = res.data || []
-                // this.filter.cityCode.options = this.hallList.map(x => {
-                //     x.value = x.uuid
-                //     x.label = x.exhibitionHallName
-                //     return x
-                // })
-                this.hallItem = this.hallList[0]
+                this.hallItem = this.hallList.find(x => x.menuName === `展馆${this.$route.params.id}`)
             })
         },
         initData (checkState = null) {

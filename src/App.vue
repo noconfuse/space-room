@@ -23,3 +23,9 @@ export default {
     }
 };
 </script>
+
+<style lang="scss">
+    .el-dialog__title {
+        font-size: 16px !important;
+    }
+</style>

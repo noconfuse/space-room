@@ -7,7 +7,7 @@
  * @Description: 弹窗组件封装
 -->
 <template>
-    <el-dialog class="dialog-form" append-to-body :title="dialog.title" :visible.sync="dialog.show" @close="handleClose">
+    <el-dialog class="dialog-form" append-to-body :title="dialog.title" :visible.sync="dialog.show" @close="handleClose" :width="dialog.width || 'auto'">
         <slot />
         <div slot="footer" class="dialog-footer">
             <el-button @click="handleCancel">取 消</el-button>

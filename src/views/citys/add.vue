@@ -1,25 +1,28 @@
 <template>
     <div v-loading="loading" class="app-container app-edit-container">
-        <el-form ref="form" class="dialog-form vertical" :model="form" :rules="rules" label-width="136px">
+        <el-form ref="form" class="dialog-form vertical" :model="form" :rules="rules" label-width="136px" :disabled="!!$route.query.uuid && !edit">
             <div class="page-detail-section">
-                <h2>添加城市资源库</h2>
+                <h2 v-if="isDetail">城市详情页</h2>
+                <h2 v-else>{{ $route.query.uuid ? '审核城市资源库' : '添加城市资源库' }}</h2>
                 <div class="content">
                     <el-row :gutter="20" type="flex">
                         <el-col :xs="24" :sm="12">
                             <el-form-item label="城市封面图" prop="cityCoverImage">
-                                <UploadFile ref="cityCoverImage" :multiple="false" :limit="1" :file-list.sync="form.cityCoverImage" accept=".jpg,.png,.jpeg">
+                                <UploadFile ref="cityCoverImage" :multiple="false" :disabled="!!$route.query.uuid && !edit" :limit="1" :file-list.sync="form.cityCoverImage" accept=".jpg,.png,.jpeg">
                                     <li>格式：png/jpg</li>
                                     <li>图片分辨率：550px*880px</li>
                                 </UploadFile>
                             </el-form-item>
                         </el-col>
                         <el-col :xs="24" :sm="12">
-                            <el-form-item label=" " prop="exhibitionHallUuid">
-                                <el-input style="opacity: 0" placeholder=" "  />
-                            </el-form-item>
                             <el-form-item label="所属展馆" prop="exhibitionHallUuid">
                                 <el-select v-model="form.exhibitionHallUuid" placeholder="请选择展馆">
-                                    <el-option v-for="(item, index) in hallList" :key="index" :value="item.uuid" :label="item.exhibitionHallName"></el-option>
+                                    <el-option v-for="(item, index) in hallList" :key="index" :value="item.uuid" :label="item.menuName +  '-' + item.exhibitionHallName"></el-option>
+                                </el-select>
+                            </el-form-item>
+                            <el-form-item label="所属国家/地区" prop="cityContinent">
+                                <el-select v-model="form.cityContinent" placeholder="请选择所属国家/地区">
+                                    <el-option v-for="(item, index) in countrys" :key="index" :value="item.uuid" :label="item.name"></el-option>
                                 </el-select>
                             </el-form-item>
                         </el-col>
@@ -88,30 +91,76 @@
             </div>
         </el-form>
         <div class="save-wrapper">
-            <div class="save-wrapper__container">
+            <div class="save-wrapper__container" v-if="$route.query.type === 'detail'">
                 <el-row type="flex" justify="center" :gutter="20" style="width:100%;">
                     <el-col :xs="24" :sm="2">
                         <el-button size="large" style="width:100%;" @click="handleCancel()">取消</el-button>
                     </el-col>
                     <el-col :xs="24" :sm="2">
+                        <el-button size="large" v-if="!edit" style="width:100%;" type="primary" @click="handleCheck(form)">场景预览</el-button>
+                    </el-col>
+                    <el-col :xs="24" :sm="2" v-if="form.displaySwitch == 1">
+                        <el-button size="large" style="width:100%;" type="primary" @click="handleConfirm(1)">重新审核</el-button>
+                    </el-col>
+                </el-row>
+            </div>
+            <div class="save-wrapper__container" v-else-if="$route.query.uuid">
+                <el-row type="flex" justify="center" :gutter="20" style="width:100%;">
+                    <el-col :xs="24" :sm="2">
+                        <el-button size="large" style="width:100%;" @click="handleCancel()">取消</el-button>
+                    </el-col>
+                    <el-col :xs="24" :sm="2" v-if="edit">
                         <el-button size="large" style="width:100%;" type="primary" @click="handleConfirm()">保存</el-button>
+                    </el-col>
+                    <el-col :xs="24" :sm="2">
+                        <el-button size="large" v-if="!edit" style="width:100%;" type="primary" @click="handleCheck(form)">场景预览</el-button>
+                    </el-col>
+                    <el-col :xs="24" :sm="2" v-if="!edit">
+                        <el-button size="large" style="width:100%;" type="primary" @click="handleConfirm(2)">审核通过</el-button>
+                    </el-col>
+                    <el-col :xs="24" :sm="2" v-if="!edit">
+                        <el-button size="large" style="width:100%;" type="primary" @click="dialog.show = true">审核驳回</el-button>
+                    </el-col>
+                    <el-col :xs="24" :sm="2" v-if="!edit">
+                        <el-button size="large" style="width:100%;" type="primary" @click="editInfo">修改资料</el-button>
+                    </el-col>
+                </el-row>
+            </div>
+            <div class="save-wrapper__container" v-else>
+                <el-row type="flex" justify="center" :gutter="20" style="width:100%;">
+                    <el-col :xs="24" :sm="2">
+                        <el-button size="large" style="width:100%;" @click="handleCancel()">取消</el-button>
+                    </el-col>
+                    <el-col :xs="24" :sm="2">
+                        <el-button size="large" style="width:100%;" type="primary" @click="handleConfirm()">立即创建</el-button>
                     </el-col>
                 </el-row>
             </div>
         </div>
+        <Dialog :dialog="dialog" @confirm="handleConfirm(3)">
+            <el-input type="textarea" rows="5" v-model="form.rejectDesc" placeholder="请输入内容"  />
+        </Dialog>
     </div>
 </template>
 <script>
 import UploadFile from '@/components/UploadPic';
 import api from '@/api/index'
+import Dialog from '@/components/Dialog';
 
 export default {
     name: 'citysEdit',
     components: {
-        UploadFile
+        UploadFile,
+        Dialog
     },
     data () {
         return {
+            dialog: {
+                title: '输入驳回原因',
+                show: false,
+                width: '500px'
+            },
+            optType: 'add',
             type: '',
             uuid: '',
             loading: false,
@@ -159,16 +208,49 @@ export default {
                         trigger: 'blur'
                     }
                 ],
+                cityContinent: [
+                    {
+                        required: true,
+                        message: '请选择所属国家/地区',
+                        trigger: 'blur'
+                    }
+                ],
             },
             commonBoolean: [],
-            hallList: []
+            hallList: [],
+            countrys: [],
+            edit: false,
+            isDetail: false
         };
     },
     created() {
+        this.queryCountryList()
         this.queryHallList()
-        this.initData()
+        if (this.$route.query.uuid) {
+            this.initData()
+        }
+        if (this.$route.query.type === 'detail') {
+            this.isDetail = true
+        }
     },
     methods: {
+        initData () {
+            api.hallCityDetail(this.$route.query.uuid).then(res => {
+                this.form = res.data
+                this.form.cityCoverImage = [{ url: this.form.cityCoverImage }]
+            })
+        },
+        editInfo() {
+            this.edit = true
+        },
+        async handleCheck (row) {
+            this.$router.push('/citys3d?uuid=' + row.uuid)
+        },
+        queryCountryList() {
+            api.queryCountryList(-1).then(res => {
+                this.countrys = res.data || []
+            })
+        },
         enterCity() {
             this.$router.push({
                 name: 'citys3d',
@@ -202,15 +284,34 @@ export default {
                 this.$set(this.form, 'password', res.data.password)
             })
         },
-        async handleConfirm () {
+        async handleConfirm (checkState) {
             this.$refs.form.validate(valid => {
                 if (valid) {
                     const form = JSON.parse(JSON.stringify(this.form))
+                    if (checkState) {
+                        form.checkState = checkState
+                    }
+                    
                     form.cityCoverImage = form.cityCoverImage && form.cityCoverImage[0] ? form.cityCoverImage[0].url : ''
-                    api.putHallCityList(form).then(res => {
+                    
+                    if (this.$route.query.uuid) {
+                        api.putHallCityList(form).then(res => {
+                            if (res.code === '0000') {
+                                this.$message.success('操作成功')
+                                if (form.checkState == 2) {
+                                    this.$router.push('/citys/13')
+                                } else {
+                                    this.$router.push('/citys/12')
+                                }
+                            }
+                        })
+                        return
+                    }
+
+                    api.addHallCityInfo(form).then(res => {
                         if (res.code === '0000') {
                             this.$message.success('城市信息已提交')
-                            // this.$router.push('')
+                            this.$router.push('/citys/12')
                         }
                     })
                 }

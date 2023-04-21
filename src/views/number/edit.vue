@@ -6,20 +6,20 @@
                 <div class="content">
                     <el-row :gutter="20" type="flex">
                         <el-col :xs="24" :sm="12">
-                            <el-form-item label="中文展示名称" prop="exhibitionHallName">
-                                <el-input v-model="form.exhibitionHallName" placeholder="请输入中文展示名称"  />
+                            <el-form-item label="中文展示名称" prop="name">
+                                <el-input v-model="form.name" placeholder="请输入中文展示名称"  />
                             </el-form-item>
                         </el-col>
                         <el-col :xs="24" :sm="12">
                             <el-form-item label="所属展馆" prop="exhibitionHallUuid">
                                 <el-select v-model="form.exhibitionHallUuid" placeholder=" ">
-                                    <el-option v-for="(item, index) in hallList" :key="index" :value="item.uuid" :label="item.exhibitionHallName"></el-option>
+                                    <el-option v-for="(item, index) in hallList" :key="index" :value="item.uuid" :label="item.menuName ? item.menuName +  '-' + item.exhibitionHallName : item.exhibitionHallName"></el-option>
                                 </el-select>
                             </el-form-item>
                         </el-col>
                         <el-col :xs="24" :sm="12">
-                            <el-form-item label="英文展示名称" prop="exhibitionHallNameEn">
-                                <el-input v-model="form.exhibitionHallNameEn" placeholder="请输入英文展示名称"  />
+                            <el-form-item label="英文展示名称" prop="nameEn">
+                                <el-input v-model="form.nameEn" placeholder="请输入英文展示名称"  />
                             </el-form-item>
                         </el-col>
                     </el-row>
@@ -77,6 +77,13 @@ export default {
     },
     created() {
         this.queryHallList()
+        const params = {
+            pageNum: 1,
+            pageSize: 20,
+        }
+        api.queryPreviewList(params).then(res => {
+            this.form = (res.data || []).find(x => x.aliasCode == this.$route.query.name)
+        })
     },
     computed: {
         pageName() {
@@ -92,12 +99,6 @@ export default {
                 }
             })
         },
-        async logout() {
-            await this.$store.dispatch('user/logout');
-            // this.$router.push(`/login?redirect=${this.$route.fullPath}`)
-            // this.$router.push(`/login`)
-            window.location.href = '/';
-        },
         queryHallList() {
             const params = {
                 pageNum: 1,
@@ -105,21 +106,16 @@ export default {
             }
             api.queryHallList(params).then(res => {
                 this.hallList = res.data
-            })
-        },
-        async initData () {
-            api.queryDetailByUser().then(res => {
-                this.form = res.data
+                this.hallList.push({ exhibitionHallName: '<闭馆>', uuid: 'close' })
             })
         },
         handleCancel () {
             this.$router.go(-1);
         },
         async handleConfirm () {
-            api.putHallCityList(this.form).then(res => {
+            api.updatePreviewList(this.form).then(res => {
                 if (res.code === '0000') {
-                    this.$message.success('城市信息已提交')
-                    this.initData()
+                    this.$message.success('操作成功')
                 }
             })
         }
