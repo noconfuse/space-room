@@ -94,24 +94,10 @@ export function formatTime (time, option) {
     }
 }
 
-/**
- * @param {string} url
- * @returns {Object}
- */
-export function param2Obj (url) {
-    const search = decodeURIComponent(url.split('?')[1]).replace(/\+/g, ' ');
-    if (!search) {
-        return {};
+export function getRandomNum(length) {
+    let result = '';
+    for (let i = 0; i < length; i++) {
+        result += Math.floor(Math.random() * 10);
     }
-    const obj = {};
-    const searchArr = search.split('&');
-    searchArr.forEach(v => {
-        const index = v.indexOf('=');
-        if (index !== -1) {
-            const name = v.substring(0, index);
-            const val = v.substring(index + 1, v.length);
-            obj[name] = val;
-        }
-    });
-    return obj;
+    return result;
 }

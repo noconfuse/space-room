@@ -7,66 +7,66 @@
                     <el-row :gutter="20" type="flex">
                         <el-col :xs="24" :sm="12">
                             <el-form-item label="展馆" prop="exhibitionHallUuid">
-                                <el-select disabled v-model="form.exhibitionHallUuid" placeholder="请选择展馆">
-                                    <el-option v-for="(item, index) in hallList" :key="index" :value="item.uuid" :label="item.exhibitionHallName"></el-option>
+                                <el-select v-model="form.exhibitionHallUuid" disabled placeholder="请选择展馆">
+                                    <el-option v-for="(item, index) in hallList" :key="index" :value="item.uuid" :label="item.exhibitionHallName" />
                                 </el-select>
                             </el-form-item>
                         </el-col>
                         <el-col :xs="24" :sm="12">
                             <el-form-item label="城市名称" prop="cityName">
-                                <el-input disabled v-model="form.cityName" placeholder="请输入城市名称"  />
+                                <el-input v-model="form.cityName" disabled placeholder="请输入城市名称" />
                             </el-form-item>
                         </el-col>
                         <el-col :xs="24" :sm="12">
                             <el-form-item label="城市名称英文" prop="cityNameEn">
-                                <el-input disabled v-model="form.cityNameEn" placeholder="请输入城市名称英文"  />
+                                <el-input v-model="form.cityNameEn" disabled placeholder="请输入城市名称英文" />
                             </el-form-item>
                         </el-col>
                         <el-col :xs="24" :sm="12">
                             <el-form-item label="城市简介" prop="cityIntroduce">
-                                <el-input disabled v-model="form.cityIntroduce" placeholder="请输入城市简介"  />
+                                <el-input v-model="form.cityIntroduce" disabled placeholder="请输入城市简介" />
                             </el-form-item>
                         </el-col>
                         <el-col :xs="24" :sm="12">
                             <el-form-item label="城市简介英文" prop="cityIntroduceEn">
-                                <el-input disabled v-model="form.cityIntroduceEn" placeholder="请输入城市简介英文"  />
+                                <el-input v-model="form.cityIntroduceEn" disabled placeholder="请输入城市简介英文" />
                             </el-form-item>
                         </el-col>
                         <el-col :xs="24" :sm="12">
                             <el-form-item label="城市code" prop="cityCode">
-                                <el-input disabled v-model="form.cityCode" placeholder="请输入城市code"  />
+                                <el-input v-model="form.cityCode" disabled placeholder="请输入城市code" />
                             </el-form-item>
                         </el-col>
                         <el-col :xs="24" :sm="12">
                             <el-form-item label="作者名称" prop="authorName">
-                                <el-input v-model="form.authorName" placeholder="请输入作者名称"  />
+                                <el-input v-model="form.authorName" placeholder="请输入作者名称" />
                             </el-form-item>
                         </el-col>
                         <el-col :xs="24" :sm="12">
                             <el-form-item label="作者手机" prop="authorPhone">
-                                <el-input v-model="form.authorPhone" placeholder="请输入作者手机"  />
+                                <el-input v-model="form.authorPhone" placeholder="请输入作者手机" />
                             </el-form-item>
                         </el-col>
                         <el-col :xs="24" :sm="12">
                             <el-form-item label="作者邮箱" prop="authorEmail">
-                                <el-input v-model="form.authorEmail" placeholder="请输入作者邮箱"  />
+                                <el-input v-model="form.authorEmail" placeholder="请输入作者邮箱" />
                             </el-form-item>
                         </el-col>
                         <el-col :xs="24" :sm="12">
                             <el-form-item label="所属机构" prop="mechanismName">
-                                <el-input v-model="form.mechanismName" placeholder="请输入所属机构"  />
+                                <el-input v-model="form.mechanismName" placeholder="请输入所属机构" />
                             </el-form-item>
                         </el-col>
                         <el-col :xs="24" :sm="12">
                             <el-form-item label="审核状态" prop="checkState">
-                                <el-select disabled v-model="form.checkState" placeholder="请选择审核状态">
-                                    <el-option v-for="(item, index) in checkStateList" :key="index" :value="item.value" :label="item.label"></el-option>
+                                <el-select v-model="form.checkState" disabled placeholder="请选择审核状态">
+                                    <el-option v-for="(item, index) in checkStateList" :key="index" :value="item.value" :label="item.label" />
                                 </el-select>
                             </el-form-item>
                         </el-col>
                         <el-col :xs="24" :sm="12">
-                            <el-form-item label="驳回原因" v-if="form.checkState == 3" prop="rejectDesc">
-                                <el-input disabled v-model="form.rejectDesc" placeholder="请输入驳回原因"  />
+                            <el-form-item v-if="form.checkState == 3" label="驳回原因" prop="rejectDesc">
+                                <el-input v-model="form.rejectDesc" disabled placeholder="请输入驳回原因" />
                             </el-form-item>
                         </el-col>
                     </el-row>
@@ -89,10 +89,10 @@
 </template>
 <script>
 import UploadFile from '@/components/UploadPic';
-import api from '@/api/index'
+import api from '@/api/index';
 
 export default {
-    name: 'citysEdit',
+    name: 'CitysEdit',
     components: {
         UploadFile
     },
@@ -116,24 +116,24 @@ export default {
                         message: '请输入英文名称',
                         trigger: 'blur'
                     }
-                ],
+                ]
             },
             commonBoolean: [],
             hallList: []
         };
     },
     created() {
-        this.queryHallList()
-        this.initData()
+        this.queryHallList();
+        this.initData();
     },
     methods: {
         enterCity() {
             this.$router.push({
-                name: 'citys3d',
+                name: 'citysPrepare',
                 query: {
                     uuid: this.form.uuid
                 }
-            })
+            });
         },
         async logout() {
             await this.$store.dispatch('user/logout');
@@ -145,15 +145,15 @@ export default {
             const params = {
                 pageNum: 1,
                 pageSize: 99
-            }
+            };
             api.queryHallList(params).then(res => {
-                this.hallList = res.data
-            })
+                this.hallList = res.data;
+            });
         },
         async initData () {
             api.queryDetailByUser().then(res => {
-                this.form = res.data
-            })
+                this.form = res.data;
+            });
         },
         handleCancel () {
             this.$router.go(-1);
@@ -161,10 +161,10 @@ export default {
         async handleConfirm () {
             api.putHallCityList(this.form).then(res => {
                 if (res.code === '0000') {
-                    this.$message.success('城市信息已提交')
-                    this.initData()
+                    this.$message.success('城市信息已提交');
+                    this.initData();
                 }
-            })
+            });
         }
     }
 };

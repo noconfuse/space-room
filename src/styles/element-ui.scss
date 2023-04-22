@@ -46,3 +46,32 @@
 .el-range-separator {
     box-sizing: content-box;
 }
+.el-radio{
+    color: #fff;
+}
+
+.el-radio__input {
+    &.is-checked{
+        .el-radio__inner{
+            background: #4948FF;
+            border-color: #4948FF;
+            &:after{
+                width: 0.1rem;
+                height: 0.1rem;
+            }
+            &:hover{
+                border-color: #4948FF;
+            }
+        }
+        &+.el-radio__label{
+            color: #fff;
+        }
+    }
+    .el-radio__inner{
+        &:hover{
+            border-color: #4948FF;
+        }
+    }
+    
+    
+}

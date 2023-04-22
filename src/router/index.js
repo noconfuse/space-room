@@ -1,6 +1,6 @@
 import Vue from 'vue';
 import Router from 'vue-router';
-import store from '@/store';
+// import store from '@/store';
 import productRouter from './modules/product';
 import deviceRouter from './modules/device';
 import systemRouter from './modules/system';
@@ -44,7 +44,7 @@ export const constantRoutes = [
                 path: 'pic',
                 name: 'pic',
                 component: () => import('@/views/pic/index')
-            },
+            }
         ],
         hidden: true
     },
@@ -67,7 +67,7 @@ export const constantRoutes = [
                 path: 'about',
                 name: 'about',
                 component: () => import('@/views/about/index')
-            },
+            }
         ],
         hidden: true
     },
@@ -80,7 +80,7 @@ export const constantRoutes = [
                 path: 'index',
                 name: 'index',
                 component: () => import('@/views/citys/index')
-            },
+            }
         ],
         hidden: true
     },
@@ -97,6 +97,12 @@ export const constantRoutes = [
         hidden: true
     },
     {
+        path: '/citysPrepare',
+        name: 'citysPrepare',
+        component: () => import('@/views/citys3d/prepare'),
+        hidden: true
+    },
+    {
         path: '/media',
         component: map.get('Layout'),
         redirect: '/media/index',
@@ -105,10 +111,10 @@ export const constantRoutes = [
                 path: 'index',
                 name: 'index',
                 component: () => import('@/views/media/index')
-            },
+            }
         ],
         hidden: true
-    },
+    }
     // {
     //     path: '/',
     //     component: map.get('Layout'),

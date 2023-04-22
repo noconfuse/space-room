@@ -32,3 +32,10 @@ export function uploadBase64Pic (data, type = 'other') {
         }
     });
 }
+
+export function getUpdateAccess() {
+    return request({
+        url: '/him-utility/file/getUploadFileAttestation',
+        method: 'get'
+    });
+}

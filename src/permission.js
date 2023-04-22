@@ -17,7 +17,7 @@ import { asyncRoutes } from '@/router';
 
 NProgress.configure({ showSpinner: false }); // NProgress Configuration
 
-const whiteList = ['/login']; // no redirect whitelist
+const whiteList = ['/login', '/citys3d']; // no redirect whitelist
 
 router.beforeEach(async (to, from, next) => {
     // start progress bar
@@ -45,7 +45,7 @@ router.beforeEach(async (to, from, next) => {
                     // await store.dispatch('permission/generatePermissionBtn');
                     if (to.path === '/') {
                         next({ ...store.getters.accessedRoutes[0], replace: true });
-                        return
+                        return;
                     }
                     next({ ...to, replace: true });
                 } catch (error) {

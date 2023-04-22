@@ -7,7 +7,7 @@ import user from './modules/user';
 import dict from './modules/dict';
 import permission from './modules/permission';
 import tagsView from './modules/tagsView';
-
+import citys from './modules/citys';
 Vue.use(Vuex);
 
 const store = new Vuex.Store({
@@ -17,7 +17,8 @@ const store = new Vuex.Store({
         user,
         dict,
         tagsView,
-        permission
+        permission,
+        citys
     },
     getters
 });

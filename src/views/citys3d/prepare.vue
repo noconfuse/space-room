@@ -1,0 +1,217 @@
+<template>
+    <div class="prepare-page">
+        <img class="logo" src="@/assets/images/logo.png" alt="logo">
+        <div v-if="loadingStatus == 1" class="language-block">
+            <SetLanguage @next="handleNext" />
+        </div>
+        <div v-else-if="loadingStatus == 2" class="prgress">
+            <div class="progressTips">上传中</div>
+            <div class="progressBar">
+                <div
+                    class="progressStack"
+                    :style="{ width: progressRate + '%' }"
+                />
+            </div>
+        </div>
+        <div v-else class="upload-container">
+            <el-upload
+                ref="uploadArea"
+                class="upload-area"
+                drag
+                :auto-upload="true"
+                :limit="1"
+                :http-request="handleUpload"
+                action
+                accept=".glb,.gltf"
+                :show-file-list="false"
+            >
+                <div class="upload-title">创建新的场景</div>
+                <div class="upload-tips">拖拽上传 glTF 或 glb 模型文件</div>
+
+                <PanelButton class="upload-btn">点击选择文件</PanelButton>
+            </el-upload>
+        </div>
+    </div>
+</template>
+
+<script>
+import { getCityDetail } from '@/api/city3d';
+import store from '@/store';
+import { multipartUpload } from '@/utils/oss-upload';
+import PanelButton from './components/PanelButton.vue';
+import SetLanguage from './components/SetLanguage.vue';
+import { DEFAULT_SCENE_CONFIG } from './constants';
+export default {
+    components: { PanelButton, SetLanguage },
+    data() {
+        return {
+            progressRate: 0,
+            loadingStatus: 0,
+            languageSeted: false,
+            cityDetail: {},
+            uuid: ''
+        };
+    },
+    mounted() {
+        this.uuid = this.$route.query.uuid;
+        getCityDetail(this.uuid).then((res) => {
+            const { data } = res;
+            this.cityDetail = data;
+        });
+    },
+    methods: {
+        handleNext() {
+            this.languageSeted = true;
+            if (this.loadingStatus == 2) {
+                this.$router.push({
+                    name: 'citys3d',
+                    query: {
+                        uuid: this.uuid
+                    }
+                });
+            }
+        },
+        async handleUpload(params) {
+            console.log(params);
+            const file = params.file;
+            const { res } = await multipartUpload(file, (p) => {
+                this.loadingStatus = 1; // 上传中
+                this.progressRate = Math.floor(p * 100);
+            });
+            if (res.status === 200) {
+                this.loadingStatus = 2;
+                const requestUrls = res.requestUrls[0];
+                const fileUrl = requestUrls.split('?')[0];
+
+                const { data } = res;
+                let sceneConfig = {};
+                sceneConfig[this.uuid] = {
+                    ...DEFAULT_SCENE_CONFIG,
+                    type: 'main',
+                    name: this.cityDetail.cityName,
+                    id: this.uuid,
+                    modelLinkUrl: fileUrl
+                };
+                try {
+                    sceneConfig = JSON.parse(data.modalText);
+                } catch (error) {
+                    console.log(error);
+                }
+
+                store.dispatch('citys/initSceneConfig', sceneConfig);
+
+                // await updateCityDetail(this.uuid, {
+                //     ...this.cityDetail,
+                //     modelLinkUrl: fileUrl
+                // });
+
+                if (!this.languageSeted) {
+                    return;
+                }
+                this.$router.push({
+                    name: 'citys3d',
+                    query: {
+                        uuid: this.uuid
+                    }
+                });
+            }
+            console.log(res);
+            // 保存场景
+        }
+    }
+};
+</script>
+
+<style lang="scss">
+@import "~@/styles/variables.scss";
+
+.prepare-page {
+    position: relative;
+    height: 100%;
+    background-color: #121316;
+    .logo {
+        width: 1.77rem;
+        height: 0.63rem;
+        top: 0.77rem;
+        left: 1.28rem;
+        position: absolute;
+        z-index: 10;
+    }
+
+    .upload-container {
+        position: absolute;
+        border-radius: 0.15rem 0.15rem 0.15rem 0.15rem;
+        width: 7.12rem;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        .upload-area {
+            width: 100%;
+            .el-upload-dragger {
+                height: 2.22rem;
+                background: #3d3d3d;
+                border: 0;
+                position: static;
+                overflow: auto;
+            }
+        }
+        .upload-title {
+            margin-top: 0.57rem;
+            font-size: 0.2rem;
+            color: $tipText;
+        }
+        .upload-tips {
+            margin-top: 0.18rem;
+            font-size: 0.22rem;
+            line-height: 0.24rem;
+            color: #ffffff;
+        }
+        .upload-btn {
+            height: 0.36rem;
+            font-size: 0.14rem;
+            color: #ffffff;
+            border: 0;
+            border-radius: 0.04rem 0.04rem 0.04rem 0.04rem;
+            background-color: #4948ff;
+            position: absolute;
+            bottom: -0.78rem;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+    }
+    .prgress {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        .progressTips {
+            font-size: 0.2rem;
+            color: $tipText;
+            text-align: center;
+            margin-bottom: 0.35rem;
+        }
+        .progressBar {
+            width: 6.59rem;
+            height: 0.1rem;
+            background: #959595;
+            box-shadow: inset 0px 0.03rem 0.06rem 0.01rem rgba(0, 0, 0, 0.16);
+            border-radius: 0.06rem 0.06rem 0.06rem 0.06rem;
+            .progressStack {
+                height: 100%;
+                width: 50%;
+                background: #4948ff;
+                box-shadow: inset 0px 0.03rem 0.06rem 0.01rem
+                    rgba(0, 0, 0, 0.16);
+                border-radius: 0.06rem 0.06rem 0.06rem 0.06rem;
+            }
+        }
+    }
+    .language-block {
+        padding-top: 2.16rem;
+        padding-left: 1.28rem;
+    }
+}
+</style>
