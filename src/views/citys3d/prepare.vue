@@ -1,19 +1,8 @@
 <template>
     <div class="prepare-page">
         <img class="logo" src="@/assets/images/logo.png" alt="logo">
-        <div v-if="loadingStatus == 1" class="language-block">
-            <SetLanguage @next="handleNext" />
-        </div>
-        <div v-else-if="loadingStatus == 2" class="prgress">
-            <div class="progressTips">上传中</div>
-            <div class="progressBar">
-                <div
-                    class="progressStack"
-                    :style="{ width: progressRate + '%' }"
-                />
-            </div>
-        </div>
-        <div v-else class="upload-container">
+
+        <div v-if="loadingStatus==0" class="upload-container">
             <el-upload
                 ref="uploadArea"
                 class="upload-area"
@@ -31,6 +20,19 @@
                 <PanelButton class="upload-btn">点击选择文件</PanelButton>
             </el-upload>
         </div>
+        <div v-else-if="!languageSeted" class="language-block">
+            <SetLanguage @next="handleNext" />
+        </div>
+        <div v-else class="prgress">
+            <div class="progressTips">上传中</div>
+            <div class="progressBar">
+                <div
+                    class="progressStack"
+                    :style="{ width: progressRate + '%' }"
+                />
+            </div>
+        </div>
+
     </div>
 </template>
 
