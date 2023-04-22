@@ -21,9 +21,12 @@
                                 </el-select>
                             </el-form-item>
                             <el-form-item label="所属国家/地区" prop="cityContinent">
-                                <el-select v-model="form.cityContinent" placeholder="请选择所属国家/地区">
+                                <el-select v-model="form.cityContinent" filterable placeholder="请选择所属国家/地区">
                                     <el-option v-for="(item, index) in countrys" :key="index" :value="item.uuid" :label="item.name"></el-option>
                                 </el-select>
+                            </el-form-item>
+                            <el-form-item label="排序值" prop="sortNum">
+                                <el-input-number v-model="form.sortNum" :controls="false"></el-input-number>
                             </el-form-item>
                         </el-col>
                         <el-col :xs="24" :sm="12">
@@ -96,10 +99,10 @@
                     <el-col :xs="24" :sm="2">
                         <el-button size="large" style="width:100%;" @click="handleCancel()">取消</el-button>
                     </el-col>
-                    <el-col :xs="24" :sm="2">
+                    <el-col :xs="24" :sm="2" v-if="form.checkState != 0">
                         <el-button size="large" v-if="!edit" style="width:100%;" type="primary" @click="handleCheck(form)">场景预览</el-button>
                     </el-col>
-                    <el-col :xs="24" :sm="2" v-if="form.displaySwitch == 1">
+                    <el-col :xs="24" :sm="2" v-if="form.displaySwitch == 1 && form.checkState == 2">
                         <el-button size="large" style="width:100%;" type="primary" @click="handleConfirm(1)">重新审核</el-button>
                     </el-col>
                 </el-row>
@@ -299,9 +302,9 @@ export default {
                             if (res.code === '0000') {
                                 this.$message.success('操作成功')
                                 if (form.checkState == 2) {
-                                    this.$router.push('/citys/13')
+                                    this.$router.push('/citys/index/13')
                                 } else {
-                                    this.$router.push('/citys/12')
+                                    this.$router.push('/citys/index/12')
                                 }
                             }
                         })
@@ -311,7 +314,7 @@ export default {
                     api.addHallCityInfo(form).then(res => {
                         if (res.code === '0000') {
                             this.$message.success('城市信息已提交')
-                            this.$router.push('/citys/12')
+                            this.$router.push('/citys/index/12')
                         }
                     })
                 }

@@ -37,12 +37,11 @@
             <el-table ref="multipleTable" v-loading="loading" :data="tableData" border style="width: 100%" row-key="uuid" :default-expand-all="false">
                 <el-table-column prop="cityName" label="中文城市名称" align="left" />
                 <el-table-column prop="cityNameEn" label="英文城市名称" align="left" />
-                <el-table-column prop="exhibitionHallUuid" label="所属展馆" align="left">
+                <el-table-column prop="cityContinent" label="所属国家/地区" align="left">
                     <template slot-scope="{row}">
-                        {{ hallList.find(x => x.value === row.exhibitionHallUuid) ? hallList.find(x => x.value === row.exhibitionHallUuid).label : '' }}
+                        {{ cityContinents.find(x => x.uuid === row.cityContinent) ? cityContinents.find(x => x.uuid === row.cityContinent).name : '' }}
                     </template>
                 </el-table-column>
-                <el-table-column prop=" " label="所属国家/地区" align="left" />
                 <el-table-column prop="authorName" label="作者" align="left" />
                 <el-table-column prop="lastUpdatedTime" label="更新时间" align="left" />
                 <el-table-column prop="sortNum" label="排序值" align="left" />
@@ -53,7 +52,7 @@
                 </el-table-column>
                 <el-table-column label="操作" align="center" width="140" fixed="right">
                     <template slot-scope="{row,$index}">
-                        <el-link type="primary" :underline="false" @click="handleCheck(row,$index)">
+                        <el-link type="primary" :underline="false" @click="handleDetail(row,$index)">
                             查看详情
                         </el-link>
                     </template>
@@ -108,13 +107,22 @@ export default {
                     filterable: true,
                     options: []
                 },
-                checkState: {
+                displaySwitch: {
                     type: 'select',
-                    label: '状态',
+                    label: '展出状态',
                     value: '',
-                    placeholder: '请选择状态',
+                    placeholder: '请选择展出状态',
                     filterable: true,
-                    options: shCheckStateList
+                    options: [
+                        {
+                            value: 0,
+                            label: '展出'
+                        },
+                        {
+                            value: 1,
+                            label: '隐藏'
+                        },
+                    ]
                 },
             },
             tableData: [],
@@ -171,18 +179,21 @@ export default {
             shCheckStateList,
             hallItem: {},
             audioUrl: [],
-            isEditName: false
+            isEditName: false,
+            cityContinents: []
         };
     },
     computed: {
         
     },
     async created () {
-        this.initData();
         this.queryHallList()
         this.queryCountryList()
     },
     methods: {
+        handleDetail (row, index) {
+            this.$router.push(`/citys/add?uuid=${row.uuid}&&type=detail`)
+        },
         queryCountryList() {
             api.queryCountryList(-1).then(res=> {
                 if (res.data && res.data.length) {
@@ -191,6 +202,7 @@ export default {
                         x.label = x.name
                         return x
                     })
+                    this.cityContinents = this.filter.cityContinent.options
                 }
             })
         },
@@ -237,14 +249,14 @@ export default {
             api.queryHallList(params).then(res => {
                 this.hallList = res.data || []
                 this.hallItem = this.hallList.find(x => x.menuName === `展馆${this.$route.params.id}`)
+                this.initData();
             })
         },
         initData (checkState = null) {
             this.loading = true;
             const params = this._parseFilter()
-            if (checkState !== null) {
-                params.checkState = checkState
-            }
+            params.exhibitionHallUuid = this.hallItem.uuid
+            params.checkState = 2
             api.queryHallCityList({
                 pageSize: 10,
                 pageNum: 1,

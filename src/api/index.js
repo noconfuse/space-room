@@ -248,4 +248,13 @@ export default {
             method: 'get',
         });
     },
+    //作者提交修改展馆城市配置
+    authorUpdate: (data) => {
+        return request({
+            url: `${API_PREFIX_BUSSINESS}/info/exhibition/hall/city/authorUpdate/${data.uuid}`,
+            method: 'put',
+            data
+        });
+    },
 }
+

@@ -113,6 +113,7 @@ export default {
             this.$router.go(-1);
         },
         async handleConfirm () {
+            this.form.digitalPreviewContent = JSON.stringify(this.hallList.find(x => x.uuid === this.form.exhibitionHallUuid))
             api.updatePreviewList(this.form).then(res => {
                 if (res.code === '0000') {
                     this.$message.success('操作成功')

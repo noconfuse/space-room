@@ -1,7 +1,7 @@
 <template>
     <div v-loading="loading" class="app-city-container">
         <img src="@/assets/images/logo.png" alt="" class="logo">
-        <el-form ref="form" class="dialog-form vertical" :model="form" :rules="rules" label-width="136px">
+        <el-form ref="form" class="dialog-form vertical" :model="form" :disabled="form.checkState == 2" :rules="rules" label-width="136px">
             <div class="page-detail-section">
                 <div class="title">资料完善</div>
                 <div class="content">
@@ -19,8 +19,10 @@
                             </el-form-item>
                         </el-col>
                         <el-col :xs="24" :sm="12">
-                            <el-form-item label="中文城市名称" prop="cityName">
-                                <el-input disabled v-model="form.cityName" placeholder=" "  />
+                            <el-form-item label="所属国家/地区" prop="cityContinent">
+                                <el-select disabled v-model="form.cityContinent" placeholder="请选择所属国家/地区">
+                                    <el-option v-for="(item, index) in countrys" :key="index" :value="item.uuid" :label="item.name"></el-option>
+                                </el-select>
                             </el-form-item>
                         </el-col>
                         <el-col :xs="24" :sm="12">
@@ -29,8 +31,8 @@
                             </el-form-item>
                         </el-col>
                         <el-col :xs="24" :sm="12">
-                            <el-form-item label="英文城市名称" prop="cityNameEn">
-                                <el-input disabled v-model="form.cityNameEn" placeholder=" "  />
+                            <el-form-item label="中文城市名称" prop="cityName">
+                                <el-input disabled v-model="form.cityName" placeholder=" "  />
                             </el-form-item>
                         </el-col>
                         <el-col :xs="24" :sm="12">
@@ -39,14 +41,16 @@
                             </el-form-item>
                         </el-col>
                         <el-col :xs="24" :sm="12">
-                            
+                            <el-form-item label="英文城市名称" prop="cityNameEn">
+                                <el-input disabled v-model="form.cityNameEn" placeholder=" "  />
+                            </el-form-item>
                         </el-col>
                         <el-col :xs="24" :sm="12">
                             <el-form-item label="所属机构" prop="mechanismName">
                                 <el-input v-model="form.mechanismName" placeholder="请输入所属机构"  />
                             </el-form-item>
                         </el-col>
-                        <!-- <el-col :xs="24" :sm="12">
+                        <el-col :xs="24" :sm="12">
                             <el-form-item label="审核状态" prop="checkState">
                                 <el-select disabled v-model="form.checkState" placeholder="请选择审核状态">
                                     <el-option v-for="(item, index) in checkStateList" :key="index" :value="item.value" :label="item.label"></el-option>
@@ -54,15 +58,17 @@
                             </el-form-item>
                         </el-col>
                         <el-col :xs="24" :sm="12">
-                            <el-form-item label="驳回原因" v-if="form.checkState == 3" prop="rejectDesc">
+                            <el-form-item label="驳回原因" v-if="form.checkState == 3 && form.rejectDesc" prop="rejectDesc">
                                 <el-input disabled v-model="form.rejectDesc" placeholder="请输入驳回原因"  />
                             </el-form-item>
-                        </el-col> -->
+                        </el-col>
                     </el-row>
                 </div>
             </div>
         </el-form>
-        <div class="next" @click="enterCity">下一步</div>
+        <div class="next tongzhi" @click="handleConfirm" v-if="form.checkState != 2">保存3D（测试用）</div>
+        <div class="next" :class="disabledSave" v-if="form.checkState != 2 && disabledSave">下一步</div>
+        <div class="next active" @click="enterCity" v-if="form.checkState != 2 && !disabledSave">下一步</div>
         <div class="exit" @click="logout">退出登录</div>
     </div>
 </template>
@@ -98,14 +104,35 @@ export default {
                 ],
             },
             commonBoolean: [],
-            hallList: []
+            hallList: [],
+            countrys: [],
+            disabledSave: true
         };
     },
     created() {
         this.queryHallList()
+        this.queryCountryList()
         this.initData()
     },
+    watch: {
+        form: {
+            handler(v) {
+                if (v.authorName && v.authorEmail && v.authorPhone && v.mechanismName) {
+                    this.disabledSave = false
+                } else {
+                    this.disabledSave = true
+                }
+            },
+            immediate: true,
+            deep: true
+        }
+    },
     methods: {
+        queryCountryList() {
+            api.queryCountryList(-1).then(res => {
+                this.countrys = res.data || []
+            })
+        },
         enterCity() {
             this.$router.push({
                 name: 'citys3d',
@@ -138,9 +165,9 @@ export default {
             this.$router.go(-1);
         },
         async handleConfirm () {
-            api.putHallCityList(this.form).then(res => {
+            api.authorUpdate(this.form).then(res => {
                 if (res.code === '0000') {
-                    this.$message.success('城市信息已提交')
+                    this.$message.success('操作成功')
                     this.initData()
                 }
             })
@@ -231,8 +258,17 @@ export default {
         justify-content: center;
         cursor: pointer;
 
-        &:hover {
-            opacity: 0.8;
+        &.active {
+            background-color: #4948FF;
+
+            &:hover {
+                opacity: 0.8;
+            }
+        }
+
+        &.tongzhi {
+            width: 200px;
+            left: 260px;
         }
     }
     

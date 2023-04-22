@@ -40,7 +40,11 @@
                         {{ hallList.find(x => x.value === row.exhibitionHallUuid) ? hallList.find(x => x.value === row.exhibitionHallUuid).label : '' }}
                     </template>
                 </el-table-column>
-                <el-table-column prop=" " label="所属国家/地区" align="left" />
+                <el-table-column prop="cityContinent" label="所属国家/地区" align="left">
+                    <template slot-scope="{row}">
+                        {{ cityContinents.find(x => x.uuid === row.cityContinent) ? cityContinents.find(x => x.uuid === row.cityContinent).name : '' }}
+                    </template>
+                </el-table-column>
                 <el-table-column prop="authorName" label="作者" align="left" />
                 <el-table-column prop="lastUpdatedTime" label="更新时间" align="left" />
                 <el-table-column prop="rejectDesc" label="备注" align="left" v-if="$route.params.id == 12" />
@@ -56,8 +60,8 @@
                 </el-table-column>
                 <el-table-column label="更多操作" align="center" width="140" fixed="right" v-if="this.$route.params.id == 12">
                     <template slot-scope="{row,$index}">
-                        <el-link type="primary" :underline="false" @click="handleCheck(row,$index)">
-                            场景预览
+                        <el-link type="primary" :underline="false" @click="handleDetail(row,$index)">
+                            查看详情
                         </el-link>
                         <el-link type="primary" style="margin-left: 10px" v-if="row.checkState == 1" :underline="false" @click="handleEdit(row,$index)">
                             审核
@@ -223,7 +227,8 @@ export default {
             hallList: [],
             searchVal: '',
             selectVal: '',
-            shCheckStateList
+            shCheckStateList,
+            cityContinents: []
         };
     },
     computed: {
@@ -261,6 +266,7 @@ export default {
                         x.label = x.name
                         return x
                     })
+                    this.cityContinents = this.filter.cityContinent.options
                 }
             })
         },
@@ -287,7 +293,10 @@ export default {
                 params = this._parseFilter()
             }
             if (this.$route.params.id == 13) {
-                params.checkState = 2
+                params.checkCityType = 1
+            }
+            if (this.$route.params.id == 12) {
+                params.checkCityType = 0
             }
             api.queryHallCityList({
                 pageNum: this.pagination.page,

@@ -110,8 +110,8 @@ export const constantRoutes = [
                 component: () => import('@/views/citys/add')
             },
             {
-                path: ':id',
-                name: 'id',
+                path: 'index/:id',
+                name: 'citysId',
                 component: () => import('@/views/citys/index')
             },
         ],
