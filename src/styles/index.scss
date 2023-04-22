@@ -106,6 +106,19 @@ div:focus {
     padding: 20px;
 }
 
+.app-edit-container {
+
+    .el-form {
+        .el-input__inner {
+            height: 40px !important;
+        }
+    }
+
+    .save-wrapper {
+        margin-top: 50px;
+    }
+}
+
 .pagination {
     margin-top: 20px;
     display: flex;

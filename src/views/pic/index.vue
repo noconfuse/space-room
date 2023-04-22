@@ -35,10 +35,10 @@
         <Dialog :dialog="dialog" @confirm="handleConfirm">
             <el-form :ref="dialog.ref" :model="dialog.form" :rules="dialog.rules" label-width="100px">
                 <el-form-item label="介绍" prop="imageIntroduce">
-                    <el-input v-model="dialog.form.imageIntroduce" placeholder="请输入介绍"  />
+                    <el-input type="textarea" v-model="dialog.form.imageIntroduce" placeholder="请输入介绍"  />
                 </el-form-item>
                 <el-form-item label="英文介绍" prop="imageIntroduceEn">
-                    <el-input v-model="dialog.form.imageIntroduceEn" placeholder="请输入英文介绍"  />
+                    <el-input type="textarea" v-model="dialog.form.imageIntroduceEn" placeholder="请输入英文介绍"  />
                 </el-form-item>
                 <el-form-item label="图片名称" prop="imageName">
                     <el-input v-model="dialog.form.imageName" placeholder="请输入图片名称"  />
@@ -47,10 +47,9 @@
                     <el-input v-model="dialog.form.imageCode" placeholder="请输入图片code"  />
                 </el-form-item>
                 <el-form-item label="背景图片" prop="linkUrl">
-                    <UploadFile ref="imageUrl" :multiple="false" :limit="1" :file-list.sync="dialog.form.imageUrl" accept=".jpg,.png,.jpeg">
-                        <ul>
-                            <li>格式：png/jpg</li>
-                        </ul>
+                    <UploadFile ref="imageUrl" :multiple="false" :limit="1" :size="3" :file-list.sync="dialog.form.imageUrl" accept=".jpg,.png,.jpeg">
+                        <li>格式：png/jpg</li>
+                        <li>图片分辨率：2436px*1624px</li>
                     </UploadFile>
                 </el-form-item>
             </el-form>

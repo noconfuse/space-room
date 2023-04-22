@@ -35,6 +35,9 @@
                 <el-form-item label="跳转地址" prop="linkUrl">
                     <el-input v-model="dialog.form.linkUrl" placeholder="请输入跳转地址"  />
                 </el-form-item>
+                <el-form-item label="排序" prop="sortNum">
+                    <el-input-number v-model="dialog.form.sortNum" placeholder=""  />
+                </el-form-item>
             </el-form>
         </Dialog>
     </div>

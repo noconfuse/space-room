@@ -4,35 +4,11 @@
         :class="{'collapse':collapse}"
     >
         <transition name="sidebarLogoFade">
-            <router-link
-                v-if="collapse"
-                key="collapse"
-                class="sidebar-logo-link"
-                to="/"
+            <img
+                v-if="logo"
+                :src="logo"
+                class="sidebar-logo"
             >
-                <img
-                    v-if="logo"
-                    :src="logo"
-                    class="sidebar-logo"
-                >
-                <h1
-                    v-else
-                    class="sidebar-title"
-                >{{ title }} </h1>
-            </router-link>
-            <router-link
-                v-else
-                key="expand"
-                class="sidebar-logo-link"
-                to="/"
-            >
-                <img
-                    v-if="logo"
-                    :src="logo"
-                    class="sidebar-logo"
-                >
-                <h1 class="sidebar-title">{{ title }} </h1>
-            </router-link>
         </transition>
     </div>
 </template>
@@ -56,6 +32,16 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+
+.sidebar-logo {
+    display: block;
+    width: auto;
+    height: 30px;
+    // width: 32px;
+    // height: 32px;
+    vertical-align: middle;
+}
+
 .sidebarLogoFade-enter-active {
     transition: opacity 1.5s;
 }
@@ -73,6 +59,9 @@ export default {
     background: #2b2f3a;
     text-align: center;
     overflow: hidden;
+    padding-left: 20px;
+    display: flex;
+    align-items: center;
 
     & .sidebar-logo-link {
         height: 100%;

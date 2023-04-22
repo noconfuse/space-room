@@ -7,7 +7,7 @@
  * @Description: 系统基础接口
  */
 import request from '@/utils/request';
-import { API_PREFIX_BUSSINESS } from '@/utils/config';
+import { API_PREFIX_BUSSINESS, API_PREFIX_SYSTEM } from '@/utils/config';
 
 export default {
     //首页图片配置
@@ -122,7 +122,7 @@ export default {
     //删除展馆配置
     deleteHallList: (uuid) => {
         return request({
-            url: `${API_PREFIX_BUSSINESS}/info/exhibition/hall/city/delete/${uuid}`,
+            url: `${API_PREFIX_BUSSINESS}/info/exhibition/hall/delete/${uuid}`,
             method: 'delete',
         });
     },
@@ -209,6 +209,51 @@ export default {
         return request({
             url: `${API_PREFIX_BUSSINESS}/info/media/library/delete/${uuid}`,
             method: 'delete',
+        });
+    },
+    //删除媒体库
+    deleteMediaLibraryList: (uuid) => {
+        return request({
+            url: `${API_PREFIX_BUSSINESS}/info/media/library/delete/${uuid}`,
+            method: 'delete',
+        });
+    },
+    //根据父节点查询所有国家地区，根节点传-1
+    queryCountryList: (parentUuid) => {
+        return request({
+            url: `${API_PREFIX_SYSTEM}/area/queryCountryList/${parentUuid}`,
+            method: 'get',
+        });
+    },
+    //查询数字游览列表
+    queryPreviewList: (data) => {
+        return request({
+            url: `${API_PREFIX_BUSSINESS}/info/digital/preview/list`,
+            method: 'post',
+            data
+        });
+    },
+    //修改数字游览列表
+    updatePreviewList: (data) => {
+        return request({
+            url: `${API_PREFIX_BUSSINESS}/info/digital/preview/update/${data.uuid}`,
+            method: 'put',
+            data
+        });
+    },
+    //查询展馆城市配置详情
+    hallCityDetail: (uuid) => {
+        return request({
+            url: `${API_PREFIX_BUSSINESS}/info/exhibition/hall/city/detail/${uuid}`,
+            method: 'get',
+        });
+    },
+    //作者提交修改展馆城市配置
+    authorUpdate: (data) => {
+        return request({
+            url: `${API_PREFIX_BUSSINESS}/info/exhibition/hall/city/authorUpdate/${data.uuid}`,
+            method: 'put',
+            data
         });
     },
 }
