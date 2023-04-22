@@ -102,6 +102,12 @@
                     <el-col :xs="24" :sm="2" v-if="form.checkState != 0">
                         <el-button size="large" v-if="!edit" style="width:100%;" type="primary" @click="handleCheck(form)">场景预览</el-button>
                     </el-col>
+                    <el-col :xs="24" :sm="2" v-if="form.checkState == 1">
+                        <el-button size="large" style="width:100%;" type="primary" @click="handleConfirm(2)">审核通过</el-button>
+                    </el-col>
+                    <el-col :xs="24" :sm="2" v-if="form.checkState == 1">
+                        <el-button size="large" style="width:100%;" type="primary" @click="dialog.show = true">驳回</el-button>
+                    </el-col>
                     <el-col :xs="24" :sm="2" v-if="form.displaySwitch == 1 && form.checkState == 2">
                         <el-button size="large" style="width:100%;" type="primary" @click="handleConfirm(1)">重新审核</el-button>
                     </el-col>
@@ -122,7 +128,7 @@
                         <el-button size="large" style="width:100%;" type="primary" @click="handleConfirm(2)">审核通过</el-button>
                     </el-col>
                     <el-col :xs="24" :sm="2" v-if="!edit">
-                        <el-button size="large" style="width:100%;" type="primary" @click="dialog.show = true">审核驳回</el-button>
+                        <el-button size="large" style="width:100%;" type="primary" @click="dialog.show = true">驳回</el-button>
                     </el-col>
                     <el-col :xs="24" :sm="2" v-if="!edit">
                         <el-button size="large" style="width:100%;" type="primary" @click="editInfo">修改资料</el-button>
