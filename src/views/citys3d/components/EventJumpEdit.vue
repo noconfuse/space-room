@@ -90,7 +90,7 @@ export default {
         canEdit() {
             const currentModalContent = this.currentEvent.modalContent;
             const currentSeniorContent = this.currentEvent.seniorContent;
-            return !currentModalContent.title && !currentSeniorContent.type;
+            return !currentModalContent.title && !currentSeniorContent.audioUrl && !currentSeniorContent.questionList.length;
         },
         currentEvent() {
             return store.getters.currentEvent;

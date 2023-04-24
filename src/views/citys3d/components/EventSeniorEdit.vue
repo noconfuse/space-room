@@ -1,7 +1,7 @@
 <template>
     <div v-if="currentData" class="content-three">
+        <input id="uploadInput" type="file" accept=".mp3" @change="handleFileChange">
         <template v-if="!editType">
-            <input id="uploadInput" type="file" accept=".mp3" @change="handleFileChange">
             <template v-for="category in eventCategories">
                 <div
                     v-if="dataEventType && dataEventType !== category.type"
@@ -18,7 +18,7 @@
                     >
                         <span
                             v-if="confirmDeleteType == category.type"
-                            class="confirmDelete-btn"
+                            class="confirm-delete-btn"
                             @click="confirmDelete(category.type)"
                             >确认删除</span
                         >
@@ -41,7 +41,7 @@
                 </div>
             </template>
             <div v-if="canEdit" class="box-more">更多功能即将开放</div>
-            <div class="disable-edit">该节点已添加其他事件</div>
+            <div v-else class="disable-edit">该节点已添加其他事件</div>
         </template>
         <template v-else>
             <div v-if="currentData.type == 1" class="question-edit">
@@ -175,7 +175,7 @@ export default {
             tipsError: false,
             editType: 0,
             confirmDeleteType: 0,
-            isUploading: true,
+            isUploading: false,
             eventCategories: [
                 {
                     name: '智能交互问答',
@@ -355,7 +355,7 @@ export default {
             margin-right: 0.1rem;
             cursor: pointer;
         }
-        .confirmDelete-btn {
+        .confirm-delete-btn {
             color: #ff0000;
             margin-right: 0.1rem;
             cursor: pointer;
@@ -488,6 +488,9 @@ export default {
             margin-right: 0.1rem;
             display: inline-block;
         }
+        .icon-replace{
+            cursor: pointer;
+        }
 
     }
     .btn-group {
@@ -500,6 +503,7 @@ export default {
 }
 #uploadInput{
     visibility: hidden;
+    height: 0;
 }
 
 .disable-edit{

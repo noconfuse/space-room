@@ -57,6 +57,9 @@ export default {
         },
         replaceSceneId() {
             return store.getters.replaceSceneId;
+        },
+        replaceSceneConfig() {
+            return store.getters.sceneConfig[this.replaceSceneId];
         }
 
     },
@@ -92,12 +95,10 @@ export default {
                         }
                     });
                 } else {
-                    const sceneConfig = store.getters.sceneConfig;
-                    const replaceSceneConfig = sceneConfig[this.replaceSceneId];
                     store.dispatch('citys/addSceneConfig', {
                         sceneId: this.replaceSceneId,
                         config: {
-                            ...replaceSceneConfig,
+                            ...this.replaceSceneConfig,
                             modelLinkUrl: fileUrl
                         }
                     });

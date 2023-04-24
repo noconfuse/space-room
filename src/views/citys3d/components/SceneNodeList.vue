@@ -297,7 +297,7 @@ export default {
             store.dispatch('citys/deleteSceneConfig', this.currentSceneId);
         },
         handleClickPreview() {
-            store.dispatch('citys/setPreview', true);
+            this.$router.push({ name: 'citysPreview' });
         }
     }
 };

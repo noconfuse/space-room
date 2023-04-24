@@ -1,26 +1,12 @@
 <template>
     <div>
         <iframe id="sceneIframe" :src="iframeUrl" />
-        <template v-if="!isPreview">
+        <template>
             <SideBarL />
             <SideBarR />
             <Toolbar />
             <UploadModal />
             <EventModal />
-        </template>
-        <template v-else>
-            <div class="btn-group">
-                <div class="backBtn">
-                    <svg-icon icon-class="arrow-back" />
-                    <span>退出预览</span>
-                </div>
-                <div class="submitBtn">
-                    <svg-icon icon-class="upload" />
-                    <span>提交审核</span>
-                </div>
-
-            </div>
-
         </template>
 
         <el-button type="primary" @click="$router.back()">返回</el-button>
@@ -45,8 +31,8 @@ export default {
     },
     data() {
         return {
-            iframeUrl: process.env.VUE_APP_IFRAME_EDIT_URL,
-            iframeLoaded: false
+            iframeLoaded: false,
+            iframeUrl: process.env.VUE_APP_IFRAME_EDIT_URL
         };
     },
     computed: {
@@ -55,10 +41,8 @@ export default {
         },
         currentScene() {
             return store.getters.currentScene;
-        },
-        isPreview() {
-            return store.getters.isPreview;
         }
+
     },
     watch: {
         currentScene: {
@@ -68,17 +52,10 @@ export default {
                 if (!newValue || !this.iframeLoaded) {
                     return;
                 }
-                console.log(newValue, 1111);
                 this.dispatchIframeEvent('him_update', { ...newValue });
             }
-        },
-        isPreview(b) {
-            if (b) {
-                this.dispatchIframeEvent('him_status', 1);
-            } else {
-                this.dispatchIframeEvent('him_status', 0);
-            }
         }
+
     },
 
     mounted() {
@@ -131,34 +108,10 @@ export default {
     border-radius: 0.15rem 0.15rem 0.15rem 0.15rem;
     user-select: none;
 }
-
+.confirm-delete-btn{
+    cursor: pointer;
+    color: #ff0000;
+    font-size: 0.16rem;
+}
 </style>
-<style lang="scss" scoped>
-.btn-group{
-    width: 100%;
-    position: fixed;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    bottom: 0.5rem;
-    .backBtn,.submitBtn{
-        color: #fff;
-        font-size: 0.2rem;
-        width: 1.54rem;
-        height: 0.51rem;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        border-radius: 0.35rem;
-        svg{
-            margin-right: 0.08rem;
-        }
-    }
-    .backBtn{
-        background: rgba($color: #000000, $alpha: 0.3);
-        margin-right: 0.29rem;
-    }
-    .submitBtn{
-        background: #4948FF;
-    }
-}</style>
+

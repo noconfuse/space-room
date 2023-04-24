@@ -212,7 +212,7 @@ const actions = {
         );
         const maxOrder = Math.max.apply(null, [0, ...orders]) + 1;
 
-        if (!currentScene.eventList[nodeId]) {
+        if (nodeId && !currentScene.eventList[nodeId]) {
             // 新的事件，先初始化event
             currentEventList[nodeId] = {
                 type: 1,
@@ -236,6 +236,9 @@ const actions = {
         commit('UPDATE_SCENE_EVENTS', currentEventList);
         commit('SET_NODE_IN_EDIT', nodeId);
     },
+    updateSceneEvents({ commit }, events) {
+        commit('UPDATE_SCENE_EVENTS', events);
+    },
     setModalShow({ commit }, show) {
         commit('SET_MODAL_SHOW', show);
     },
@@ -257,6 +260,11 @@ const actions = {
         const newSceneConfig = {
             ...state.sceneConfig
         };
+        // 如果删除场景是当前场景，设置当前场景为主场景
+        if (sceneId === state.currentSceneId) {
+            const mainScene = Object.values(newSceneConfig).find(scene => scene.type === 'main');
+            commit('SET_CURRENT_SCENE_ID', mainScene.id);
+        }
         delete newSceneConfig[sceneId];
         commit('SET_SCENE_CONFIG', newSceneConfig);
     },

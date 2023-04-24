@@ -12,7 +12,7 @@
                         <div :class="`menu-item ${mainScene.id==currentScene.id?'active':''}`" @click="handleSwitchScene(mainScene)">
                             <span>{{ mainScene.name }}</span>
                             <span class="icon-group">
-                                <span class="icon-wrapper">
+                                <span class="icon-wrapper" @click="handleReplaceScene(mainScene)">
                                     <svg-icon
                                         icon-class="replace"
                                         class="icon-replace"
@@ -31,24 +31,28 @@
                             </span>
                             <input v-else type="text" class="editInput" :value="scene.name" @blur="editSceneId=''" @input="handleInput(scene,$event)">
                             <span class="icon-group">
-                                <span class="icon-wrapper" @click="handleRename(scene)">
-                                    <svg-icon icon-class="edit" />
-                                    <span>重命名</span>
-                                </span>
-                                <span class="icon-wrapper" @click="handleReplaceScene(scene)">
-                                    <svg-icon
-                                        icon-class="replace"
-                                        class="icon-replace"
-                                    />
-                                    <span>替换</span>
-                                </span>
-                                <span
-                                    class="icon-wrapper"
-                                    @click="handleDeleteScene"
-                                >
-                                    <svg-icon icon-class="delete" />
-                                    <span>删除</span>
-                                </span>
+                                <span v-if="confirmDeleteSceneId==scene.id" class="confirm-delete-btn" @click="handleConfirmDeleteScene(scene)">确认删除</span>
+                                <template v-else>
+                                    <span class="icon-wrapper" @click="handleRename(scene)">
+                                        <svg-icon icon-class="edit" />
+                                        <span>重命名</span>
+                                    </span>
+                                    <span class="icon-wrapper" @click="handleReplaceScene(scene)">
+                                        <svg-icon
+                                            icon-class="replace"
+                                            class="icon-replace"
+                                        />
+                                        <span>替换</span>
+                                    </span>
+                                    <span
+                                        class="icon-wrapper"
+                                        @click="handleDeleteScene(scene)"
+                                    >
+                                        <svg-icon icon-class="delete" />
+                                        <span>删除</span>
+                                    </span>
+
+                                </template>
                             </span>
                         </div>
                         <!-- <div class="menu-item">
@@ -80,7 +84,8 @@ export default {
     data() {
         return {
             menuIsOpen: false,
-            editSceneId: ''
+            editSceneId: '',
+            confirmDeleteSceneId: ''
         };
     },
     computed: {
@@ -110,6 +115,9 @@ export default {
             this.menuIsOpen = true;
         },
         handleDeleteScene(scene) {
+            this.confirmDeleteSceneId = scene.id;
+        },
+        handleConfirmDeleteScene(scene) {
             store.dispatch('citys/deleteSceneConfig', scene.id);
         },
         handleAddScene() {

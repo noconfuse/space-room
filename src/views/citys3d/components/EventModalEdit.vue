@@ -20,7 +20,7 @@
                     </template>
                 </div>
             </div>
-            <DashBox v-else-if="eidtTipsShow">
+            <DashBox v-else-if="modalShow">
                 <div class="tips-text">请在右侧编辑框内上传文字和素材</div>
             </DashBox>
             <PanelButton v-else @click="handleClickModalShow"
@@ -59,8 +59,7 @@ export default {
     components: { DashBox, PanelButton },
     data() {
         return {
-            showConfirmDelete: false,
-            eidtTipsShow: false
+            showConfirmDelete: false
         };
     },
     computed: {
@@ -73,7 +72,10 @@ export default {
         canEdit() {
             const currentJumpContent = this.currentEvent.jumpContent;
             const currentSeniorContent = this.currentEvent.seniorContent;
-            return !currentJumpContent.title && !currentSeniorContent.type;
+            return !currentJumpContent.title && !currentSeniorContent.audioUrl && !currentSeniorContent.questionList.length;
+        },
+        modalShow() {
+            return store.getters.modalShow;
         }
     },
 
@@ -91,7 +93,6 @@ export default {
             });
         },
         handleClickModalShow() {
-            this.eidtTipsShow = true;
             store.dispatch('citys/setModalShow', true);
         }
     }

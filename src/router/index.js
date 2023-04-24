@@ -136,6 +136,12 @@ export const constantRoutes = [
         hidden: true
     },
     {
+        path: '/citysPreview',
+        name: 'citysPreview',
+        component: () => import('@/views/citys3d/preview'),
+        hidden: true
+    },
+    {
         path: '/media',
         component: map.get('Layout'),
         redirect: '/media/index',
