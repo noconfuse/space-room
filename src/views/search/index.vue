@@ -6,8 +6,15 @@
                 <div class="content">
                     <el-row :gutter="20" type="flex">
                         <el-col :xs="24" :sm="24">
-                            <el-form-item label=" " prop="content">
-                                <Editor :content.sync="form.content"></Editor>
+                            <el-form-item label="中文内容" prop="menuContent">
+                                <Editor :content.sync="form.menuContent"></Editor>
+                            </el-form-item>
+                        </el-col>
+                    </el-row>
+                    <el-row :gutter="20" type="flex">
+                        <el-col :xs="24" :sm="24">
+                            <el-form-item label="英文内容" prop="menuContentEn">
+                                <Editor :content.sync="form.menuContentEn"></Editor>
                             </el-form-item>
                         </el-col>
                     </el-row>
@@ -44,17 +51,17 @@ export default {
             loading: false,
             form: {},
             rules: {
-                menuName: [
+                menuContent: [
                     {
                         required: true,
-                        message: '请输入中文名称',
+                        message: '请填写中文内容',
                         trigger: 'blur'
                     }
                 ],
-                menuNameEn: [
+                menuContentEn: [
                     {
                         required: true,
-                        message: '请输入英文名称',
+                        message: '请填写英文内容',
                         trigger: 'blur'
                     }
                 ],
@@ -62,17 +69,26 @@ export default {
             commonBoolean: []
         };
     },
+    created() {
+        this.initData()
+    },
     methods: {
         async initData () {
-            
+            api.detailGlobalSolicitation().then(res => {
+                this.form = res.data || {}
+            })
         },
         handleCancel () {
             this.$router.go(-1);
         },
         async handleConfirm () {
-            api.addMenuInfo(this.form).then(res => {
-                if (res.code === '0000') {
-                    this.$message.success('新增成功')
+            this.$refs.form.validate(valid => {
+                if (valid) {
+                    api.addGlobalSolicitation(this.form).then(res => {
+                        if (res.code === '0000') {
+                            this.$message.success('新增成功')
+                        }
+                    })
                 }
             })
         }

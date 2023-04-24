@@ -2,7 +2,7 @@
     <div>
         <div class="upload-pic" :class="[listType]">
             <div class="l">
-                <el-upload class="avatar-uploader" action="#" :accept="accept" :multiple="multiple" :limit="limit" :file-list="fileList" :list-type="listType" :class="{'hide':hideUploadEdit}" :before-upload="beforeUpload"
+                <el-upload class="avatar-uploader" action="#" :accept="accept" drag :multiple="multiple" :limit="limit" :file-list="fileList" :list-type="listType" :class="{'hide':hideUploadEdit}" :before-upload="beforeUpload"
                     :on-change="onChange" :on-remove="handleRemove" :on-exceed="handleExceed" :disabled="disabled">
                     <i v-if="listType == 'picture-card'" class="el-icon-plus avatar-uploader-icon" />
                     <el-button v-else :disabled="hideUploadEdit" size="medium" type="primary">点击上传</el-button>
