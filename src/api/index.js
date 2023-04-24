@@ -256,5 +256,36 @@ export default {
             data
         });
     },
+
+    // 新增关于博物馆
+    addAboutMuseums: (data = {}) => {
+        return request({
+            url: `${API_PREFIX_BUSSINESS}/info/menu/content/addAboutMuseums`,
+            method: 'post',
+            data
+        });
+    },
+    //查询关于博物馆详情
+    detailAboutMuseums: (uuid) => {
+        return request({
+            url: `${API_PREFIX_BUSSINESS}/info/menu/content/detailAboutMuseums`,
+            method: 'get',
+        });
+    },
+    // 新增全球征集信息
+    addGlobalSolicitation: (data = {}) => {
+        return request({
+            url: `${API_PREFIX_BUSSINESS}/info/menu/content/addGlobalSolicitation`,
+            method: 'post',
+            data
+        });
+    },
+    //查询全球征集详情
+    detailGlobalSolicitation: (uuid) => {
+        return request({
+            url: `${API_PREFIX_BUSSINESS}/info/menu/content/detailGlobalSolicitation`,
+            method: 'get',
+        });
+    },
 }
 
