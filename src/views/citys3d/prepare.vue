@@ -59,6 +59,7 @@ export default {
         getCityDetail(this.uuid).then((res) => {
             const { data } = res;
             this.cityDetail = data;
+            store.dispatch('citys/setCityDetail', data);
         });
     },
     methods: {

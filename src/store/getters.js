@@ -31,7 +31,9 @@ const getters = {
     replaceSceneId: state => state.citys.replaceSceneId,
     currentScene: state => state.citys.sceneConfig[state.citys.currentSceneId],
     currentNodeList: state => state.citys.currentNodeList,
-    isPreview: state => state.citys.isPreview
+    isPreview: state => state.citys.isPreview,
+    cityDetail: state => state.citys.cityDetail,
+    eventModalPosition: state => state.citys.eventModalPosition
 };
 
 export default getters;

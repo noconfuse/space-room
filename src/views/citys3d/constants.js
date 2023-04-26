@@ -9,5 +9,6 @@ export const DEFAULT_SCENE_CONFIG = {
     directIntensity: 2,
     hideNodes: [],
     groundNode: '',
-    currentNodeInEdit: ''
+    currentNodeInEdit: '',
+    hdrPic: ''
 };

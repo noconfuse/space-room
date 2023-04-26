@@ -126,6 +126,7 @@ export default {
     height: 2.85rem;
     background-color: #3d3d3d;
     border-radius: 0.15rem;
+    z-index: 10;
     .icon-close {
         position: absolute;
         top: 0.2rem;

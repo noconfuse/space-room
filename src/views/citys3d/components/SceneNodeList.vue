@@ -170,23 +170,15 @@
                 </div>
             </div>
         </div>
-        <BindEvent
-            v-if="currentNodeInEdit"
-            ref="eventModal"
-            :position="eventModalPosition"
-            :node-id="currentNodeInEdit"
-            @close="handleClose"
-        />
+
     </div>
 </template>
 <script>
 // import PanelButton from './PanelButton.vue';
-import BindEvent from './BindEvent.vue';
 import store from '@/store';
 export default {
     components: {
         // PanelButton,
-        BindEvent
     },
     data() {
         return {
@@ -223,25 +215,13 @@ export default {
             this.$nextTick(() => {
                 const nodeMenu = this.$refs['nodeMenu'];
                 const nodeInEditEle = nodeMenu.querySelector(`[id='${nodeName}']`);
-
                 // 滚动条定位
                 nodeInEditEle.parentNode.scrollTop = nodeInEditEle.offsetTop - 300;
-
-                const eventModalEle = this.$refs['eventModal'].$el;
-                const box = nodeInEditEle.getBoundingClientRect();
                 const nodeMenuBox = nodeMenu.getBoundingClientRect();
-                const modalBox = eventModalEle.getBoundingClientRect();
-
-                let eventModalY = box.y;
-                if (
-                    nodeMenuBox.y + nodeMenuBox.height - box.y - modalBox.height <
-                    0
-                ) {
-                    eventModalY =
-                        nodeMenuBox.y + nodeMenuBox.height - modalBox.height;
-                }
-                this.eventModalPosition.y = eventModalY;
-                this.eventModalPosition.x = nodeMenuBox.x + nodeMenuBox.width + 10;
+                store.dispatch('citys/setEventModalPosition', {
+                    x: nodeMenuBox.x + nodeMenuBox.width + 10,
+                    y: 300
+                });
             });
         }
     },
@@ -290,14 +270,14 @@ export default {
         handleChooseNode(nodeName) {
             store.dispatch('citys/setNodeInEdit', nodeName);
         },
-        handleClose() {
-            store.dispatch('citys/setNodeInEdit', '');
-        },
+
         handleDeleteScene() {
             store.dispatch('citys/deleteSceneConfig', this.currentSceneId);
         },
         handleClickPreview() {
-            this.$router.push({ name: 'citysPreview' });
+            this.$router.push({ name: 'citysPreview', query: {
+                uuid: this.$route.query.uuid
+            } });
         }
     }
 };
@@ -436,6 +416,9 @@ export default {
             display: flex;
             align-items: center;
             justify-content: space-between;
+            >div{
+                cursor: pointer;
+            }
         }
 
         svg {

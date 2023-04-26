@@ -90,7 +90,7 @@ export default {
         canEdit() {
             const currentModalContent = this.currentEvent.modalContent;
             const currentSeniorContent = this.currentEvent.seniorContent;
-            return !currentModalContent.title && !currentSeniorContent.audioUrl && !currentSeniorContent.questionList.length;
+            return !currentModalContent.text && !currentSeniorContent.audioUrl && !currentSeniorContent.questionList.length;
         },
         currentEvent() {
             return store.getters.currentEvent;
@@ -108,7 +108,7 @@ export default {
         },
         handleClickConfirmDelete() {
             store.dispatch('citys/updateCurrentEventJump', {
-                ...this.eventList,
+                ...this.currentData,
                 toSceneId: ''
             });
         },
@@ -125,7 +125,7 @@ export default {
             });
         },
         handleConfirmSelect() {
-            store.dispatch('citys/setNodeInEdit', '');
+            this.$emit('close');
         }
     }
 };

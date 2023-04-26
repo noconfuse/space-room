@@ -213,7 +213,7 @@ export default {
         canEdit() {
             const currentModalContent = this.currentEvent.modalContent;
             const currentJumpContent = this.currentEvent.jumpContent;
-            return !currentModalContent.title && !currentJumpContent.title;
+            return !currentModalContent.text && !currentJumpContent.toSceneId;
         }
     },
     methods: {
@@ -330,7 +330,7 @@ export default {
             } else if (type == 2) {
                 if (!this.currentData.audioUrl) return;
             }
-            store.dispatch('citys/setNodeInEdit', '');
+            this.$emit('close');
         }
     }
 };

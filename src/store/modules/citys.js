@@ -23,53 +23,15 @@ const state = {
         // }
     },
     currentNodeList: [
-        {
-            name: 'Subject1',
-            children: [
-                {
-                    name: 'Body1'
-                },
-                {
-                    name: 'Body2'
-                },
-                {
-                    name: 'Body3'
-                }
-            ]
-        },
-        {
-            name: 'Subject2',
-            children: [
-                {
-                    name: 'Body1'
-                },
-                {
-                    name: 'Body2'
-                },
-                {
-                    name: 'Body3'
-                }
-            ]
-        }, {
-            name: 'Subject3',
-            children: [
-                {
-                    name: 'Body1'
-                },
-                {
-                    name: 'Body2'
-                },
-                {
-                    name: 'Body3'
-                }
-            ]
-        }
+
     ],
     device: 'desktop',
     modalShow: false,
     uploadModalShow: false,
+    eventModalPosition: '',
     replaceSceneId: '',
-    isPreview: false
+    isPreview: false,
+    cityDetail: {}
 };
 const mutations = {
     SET_TOOLBAR_TYPE: (state, type) => {
@@ -109,6 +71,7 @@ const mutations = {
             throw new Error('缺少必要参数');
         }
         const cScene = state.sceneConfig[currentSceneId];
+        debugger;
         cScene.eventList[cScene.currentNodeInEdit].jumpContent = data;
     },
     UPDATE_CURRENT_EVENT_MODAL: (state, data) => {
@@ -160,6 +123,16 @@ const mutations = {
     },
     SET_CURRENT_NODE_LIST: (state, currentNodeList) => {
         state.currentNodeList = currentNodeList;
+    },
+    UPDATE_CURRENT_HDR_PIC: (state, hdrPic) => {
+        const currentScene = state.sceneConfig[state.currentSceneId];
+        currentScene.hdrPic = hdrPic;
+    },
+    SET_CITY_DETAIL: (state, cityDetail) => {
+        state.cityDetail = cityDetail;
+    },
+    SET_EVENT_MODAL_POSITION: (state, eventModalPosition) => {
+        state.eventModalPosition = eventModalPosition;
     }
 };
 
@@ -200,7 +173,7 @@ const actions = {
         if (currentNodeInEdit) {
             const currentEvent =
                 currentScene.eventList[currentScene.currentNodeInEdit];
-                const isNoUseful = !currentEvent.jumpContent.title && !currentEvent.modalContent.title && !currentEvent.seniorContent.audioUrl && !currentEvent.seniorContent.questionList.length;
+                const isNoUseful = !currentEvent.jumpContent.toSceneId && !currentEvent.modalContent.text && !currentEvent.seniorContent.audioUrl && !currentEvent.seniorContent.questionList.length;
             if (isNoUseful) {
                 // 如果没有name,无效事件，需要删除
                 delete currentEventList[currentNodeInEdit];
@@ -223,7 +196,6 @@ const actions = {
                     text: ''
                 },
                 jumpContent: {
-                    title: '',
                     toSceneId: ''
                 },
                 seniorContent: {
@@ -290,6 +262,15 @@ const actions = {
 
     setCurrentNodeList({ commit }, nodes) {
         commit('SET_CURRENT_NODE_LIST', nodes);
+    },
+    updateCurrentHdrPic({ commit }, hdrPic) {
+        commit('UPDATE_CURRENT_HDR_PIC', hdrPic);
+    },
+    setCityDetail({ commit }, detail) {
+        commit('SET_CITY_DETAIL', detail);
+    },
+    setEventModalPosition({ commit }, position) {
+        commit('SET_EVENT_MODAL_POSITION', position);
     }
 };
 

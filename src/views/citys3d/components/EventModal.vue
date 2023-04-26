@@ -11,7 +11,7 @@
         </div>
         <div class="modal-content">
             <span v-if="!currentModalData.text" class="edit-placehold">输入正文内容或拖拽图片、视频、音频上传</span>
-            <div class="modal-content-edit" ref="modal-content-edit" :contenteditable="true" @input="hanldeInput" v-html="currentModalData.text" />
+            <div ref="modal-content-edit" class="modal-content-edit" :contenteditable="true" @input="hanldeInput" v-html="modalData.text" />
         </div>
         <!-- <div class="upload-mask" v-if="showFileMak">
             <span class="text">拖拽图片、视频、音频到此处上传</span>
@@ -27,9 +27,9 @@
 
         <div class="modal-footer">
             <el-button @click="getLastEditRange">
-                <i class="el-icon-plus"></i>
+                <i class="el-icon-plus" />
                 <span>添加媒体</span>
-                <UploadFile ref="cityCoverImage" :multiple="false" :limit="1" :file-list.sync="cityCoverImage" @update:fileList="updateFileList" accept=".jpg,.jpeg,.png,.mp4,.mp3" style="position: absolute; left: 0; top: 0; opacity: 0; width: 100%; height: 100%"></UploadFile>
+                <UploadFile ref="cityCoverImage" :multiple="false" :limit="1" :file-list.sync="cityCoverImage" accept=".jpg,.jpeg,.png,.mp4,.mp3" style="position: absolute; left: 0; top: 0; opacity: 0; width: 100%; height: 100%" @update:fileList="updateFileList" />
             </el-button>
             <div class="info">可上传图片、视频、音频文件</div>
             <div class="tips">
@@ -52,8 +52,8 @@
                     </p>
                 </div>
             </div>
-            <div class="space"></div>
-            <el-button>完成</el-button>
+            <div class="space" />
+            <el-button @click="handleClickFinish">完成</el-button>
             <!-- <div class="uploadBtn" @click="handleClickFinish">
                 <svg-icon icon-class="upload" />
                 <span>上传</span>
@@ -64,12 +64,10 @@
 <script>
 import store from '@/store';
 import UploadFile from '@/components/UploadPic';
-import Editor from '@/components/Editor/Editor';
 
 export default {
     components: {
-        UploadFile,
-        Editor
+        UploadFile
     },
     props: {
         data: {
@@ -85,82 +83,85 @@ export default {
             showFileSelector: false,
             showFileMak: false,
             lastEditRange: null, // 最后光标
+            modalData: {
+                title: '',
+                text: ''
+            }
         };
     },
     computed: {
-        // modalShow() {
-        //     return store.getters.modalShow;
-        // },
-        // currentModalData() {
-        //     return store.getters.currentEvent.modalContent;
-        // }
         modalShow() {
-            return true;
+            return store.getters.modalShow;
         },
         currentModalData() {
-            return {title: '', text: `<div>
-  <p>
-    回顾万国建筑群的交织纵横（关于这个事件的标题）
-  </p>
-  <video controls src="http://him-project.oss-cn-shanghai.aliyuncs.com/other/2023-03-29/Shanghai_Bund.mp4"></video>
-  <p>
-    回顾万国建筑群的交织纵横（关于这个事件的标题）
-  </p>
-</div>`};
+            return store.getters.currentEvent.modalContent;
+        }
+
+    },
+    watch: {
+        modalShow() {
+            this.modalData.text = this.currentModalData.text;
         }
     },
+
     methods: {
         getLastEditRange() {
-            this.lastEditRange = window.getSelection().getRangeAt(0)
+            this.lastEditRange = window.getSelection().getRangeAt(0);
         },
         updateFileList(fileList) {
-            const url = fileList[0].url
-            let newConten = ''
+            const url = fileList[0].url;
+            let newConten = '';
             // <p> </p>必须要跟  不然添加媒体之后光标移不下去
             if (url.includes('.jpg') || url.includes('.jpeg') || url.includes('.png')) {
-                newConten = `<img src="${ url }"/><p> </p>`
+                newConten = `<img src="${url}"/><p> </p>`;
             } else if (url.includes('.mp4')) {
-                newConten = `<video controls src="${ url }"></video><p> </p>`
+                newConten = `<video controls src="${url}"></video><p> </p>`;
             } else if (url.includes('.mp3')) {
-                newConten = `<audio controls src="${ url }"></audio><p> </p>`
+                newConten = `<audio controls src="${url}"></audio><p> </p>`;
             }
 
-            this.$refs['modal-content-edit'].focus()
+            this.$refs['modal-content-edit'].focus();
             // 获取选定对象
-            let selection = getSelection()
+            const selection = getSelection();
             // 判断是否有最后光标对象存在
+            console.log(this.lastEditRange);
             if (this.lastEditRange) {
                 // 存在最后光标对象，选定对象清除所有光标并添加最后光标还原之前的状态
-                selection.removeAllRanges()
-                selection.addRange(this.lastEditRange)
+                selection.removeAllRanges();
+                selection.addRange(this.lastEditRange);
             }
-            
-            let range = selection.getRangeAt(0)
-            // 获取光标对象的范围界定对象，一般就是textNode对象
-            let textNode = range.startContainer;
-            // 获取光标位置
-            let rangeStartOffset = range.startOffset;
-            // 文本节点在光标位置处插入媒体文件
-            textNode.insertData(rangeStartOffset, newConten)
-            // 光标移动到到原来的位置加上新内容的长度
-            range.setStart(textNode, rangeStartOffset + newConten.leng)
-            // 光标开始和光标结束重叠
-            range.collapse(true)
-            // 清除选定对象的所有光标对象
-            selection.removeAllRanges()
-            
-            this.currentModalData.text = this.$refs['modal-content-edit'].innerHTML.replace(/\&lt\;/g, '<').replace(/\&gt\;/g, '>')
 
+            const range = selection.getRangeAt(0);
+            // 获取光标对象的范围界定对象，一般就是textNode对象
+            const textNode = range.startContainer;
+            // 获取光标位置
+            const rangeStartOffset = range.startOffset;
+            // 文本节点在光标位置处插入媒体文件
+            console.log(rangeStartOffset, 'start');
+            textNode.insertData(rangeStartOffset, newConten);
+            // 光标移动到到原来的位置加上新内容的长度
+            range.setStart(textNode, rangeStartOffset + newConten.leng);
+            // 光标开始和光标结束重叠
+            range.collapse(true);
+            // 清除选定对象的所有光标对象
+            selection.removeAllRanges();
+
+            // this.currentModalData.text = this.$refs['modal-content-edit'].innerHTML.replace(/\&lt\;/g, '<').replace(/\&gt\;/g, '>');
+            store.dispatch('citys/updateCurrentEventModal', {
+                title: this.currentModalData.title,
+                text: this.$refs['modal-content-edit'].innerHTML.replace(/\&lt\;/g, '<').replace(/\&gt\;/g, '>')
+            });
+            this.modalData.text = this.currentModalData.text;
             // 插入新的光标对象
             this.$nextTick(() => {
-                selection.addRange(range)
-            })
+                selection.addRange(range);
+            });
         },
         selectFileType(v) {
-            this.showPlus = false
-            this.showFileSelector = false
-            this.showFileMak = true
-            this.accept = v
+            this.showPlus = false;
+            this.showFileSelector = false;
+            this.showFileMak = true;
+            this.accept = v;
         },
         hanldeInput(event) {
             const targetValue = event.target.innerText;
@@ -178,8 +179,8 @@ export default {
         },
         handleClickFinish() {
             store.dispatch('citys/setModalShow', false);
-        },
-        
+        }
+
     }
 };
 </script>
@@ -359,7 +360,7 @@ export default {
         position: absolute;
         left: .15rem;
         top: 1.4rem;
-        
+
         img {
             display: block;
             width: .34rem;

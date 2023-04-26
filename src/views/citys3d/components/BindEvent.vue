@@ -1,5 +1,5 @@
 <template>
-    <div class="menu-panel event-bind" :style="{ top: position.y + 'px',left:position.x+'px' }">
+    <div v-if="eventModalPosition" class="menu-panel event-bind" :style="{ top: eventModalPosition.y + 'px',left:eventModalPosition.x+'px' }">
         <div class="panel-title">
             <span> 添加事件 </span>
             <svg-icon icon-class="close" class="icon-close" @click="handleClickClose" />
@@ -21,7 +21,7 @@
 
         </div>
         <div class="event-tabs-content">
-            <component :is="currentComName" />
+            <component :is="currentComName" @close="handleClickClose" />
         </div>
 
     </div>
@@ -68,6 +68,9 @@ export default {
     },
 
     computed: {
+        eventModalPosition() {
+            return store.getters.eventModalPosition;
+        },
         currentEvent() {
             return store.getters.currentEvent;
         },
@@ -91,7 +94,9 @@ export default {
 
     methods: {
         handleClickClose() {
-            this.$emit('close');
+            store.dispatch('citys/setNodeInEdit', '');
+            store.dispatch('citys/setEventModalPosition', '');
+            store.dispatch('citys/setModalShow', false);
         },
 
         handleSwitchTab(option) {

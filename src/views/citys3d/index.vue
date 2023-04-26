@@ -7,6 +7,7 @@
             <Toolbar />
             <UploadModal />
             <EventModal />
+            <BindEvent />
         </template>
 
         <el-button type="primary" @click="$router.back()">返回</el-button>
@@ -19,7 +20,10 @@ import SideBarR from './components/SideBarR.vue';
 import Toolbar from './components/Toolbar.vue';
 import UploadModal from './components/UploadModal.vue';
 import EventModal from './components/EventModal.vue';
+import BindEvent from './components/BindEvent.vue';
+
 import store from '@/store';
+import { getCityDetail } from '@/api/city3d';
 export default {
     name: 'Login',
     components: {
@@ -27,14 +31,17 @@ export default {
         SideBarR,
         Toolbar,
         UploadModal,
-        EventModal
+        EventModal,
+        BindEvent
     },
     data() {
         return {
             iframeLoaded: false,
-            iframeUrl: process.env.VUE_APP_IFRAME_EDIT_URL
+            iframeUrl: process.env.VUE_APP_IFRAME_EDIT_URL,
+            uuid: this.$route.query.uuid
         };
     },
+
     computed: {
         sceneConfig() {
             return store.getters.sceneConfig;
@@ -42,7 +49,6 @@ export default {
         currentScene() {
             return store.getters.currentScene;
         }
-
     },
     watch: {
         currentScene: {
@@ -55,28 +61,36 @@ export default {
                 this.dispatchIframeEvent('him_update', { ...newValue });
             }
         }
-
     },
 
     mounted() {
-        this.initListener();
+        window.addEventListener('message', this.onMessage);
+        // TODO : Mock
+        // getCityDetail(this.uuid).then(res => {
+        //     const { modelText } = res.data;
+
+        //     store.dispatch('citys/initSceneConfig', JSON.parse(modelText));
+        // });
+    },
+    destroyed() {
+        window.removeEventListener('message', this.onMessage);
     },
     methods: {
-        initListener() {
-            window.addEventListener('message', (event) => {
-                const { eventType, data } = event.data;
-                if (eventType == 'ready') {
-                    // 传入当前场景配置
-                    this.iframeLoaded = true;
-                    this.dispatchIframeEvent('him_update', { ...this.currentScene });
-                }
-                if (eventType == 'onSelect') {
-                    store.dispatch('citys/setNodeInEdit', data);
-                }
-                if (eventType == 'modelAdded') {
-                    store.dispatch('citys/setCurrentNodeList', data);
-                }
-            });
+        onMessage(event) {
+            const { eventType, data } = event.data;
+            if (eventType == 'ready') {
+                // 传入当前场景配置
+                this.iframeLoaded = true;
+                this.dispatchIframeEvent('him_update', {
+                    ...this.currentScene
+                });
+            }
+            if (eventType == 'onSelect') {
+                store.dispatch('citys/setNodeInEdit', data);
+            }
+            if (eventType == 'modelAdded') {
+                store.dispatch('citys/setCurrentNodeList', data);
+            }
         },
         dispatchIframeEvent(action, data) {
             const iframe = document.getElementById('sceneIframe').contentWindow;
@@ -108,10 +122,9 @@ export default {
     border-radius: 0.15rem 0.15rem 0.15rem 0.15rem;
     user-select: none;
 }
-.confirm-delete-btn{
+.confirm-delete-btn {
     cursor: pointer;
     color: #ff0000;
     font-size: 0.16rem;
 }
 </style>
-

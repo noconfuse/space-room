@@ -1,13 +1,15 @@
 <template>
     <div class="menu-panel sceneAttr">
+
         <div class="panel-title">场景属性</div>
         <div class="panel-content">
             <div class="attr-text">环境</div>
             <div class="attr-text">
                 <span> HDR环境贴图 </span>
-                <PanelButton :has-icon="false" @click="handleUploadHDR">
+                <PanelButton :has-icon="false">
                     <svg-icon icon-class="upload-w" />
-                    上传
+                    <span>上传</span>
+                    <UploadFile :multiple="false" :limit="1" accept=".hdr" style="position: absolute; left: 0; top: 0; opacity: 0; width: 100%; height: 100%" @update:fileList="updateFileList" />
                 </PanelButton>
             </div>
             <div class="attr-item">
@@ -121,9 +123,11 @@
 <script>
 import store from '@/store';
 import PanelButton from './PanelButton.vue';
+import UploadFile from '@/components/UploadPic/index.vue';
 export default {
     components: {
-        PanelButton
+        PanelButton,
+        UploadFile
     },
     data() {
         return {};
@@ -244,13 +248,22 @@ export default {
     },
     methods: {
         handleUploadHDR() {
-
+            const input = document.getElementById('uploadFile');
+            input.click();
+        },
+        async updateFileList(fileList) {
+            const url = fileList[0].url;
+            store.dispatch('citys/updateCurrentHdrPic', url);
         }
     }
 };
 </script>
 
 <style lang="scss">
+#uploadFile{
+    height: 0;
+    visibility: hidden;
+}
 .sceneAttr {
     flex: 1;
     .panel-title {

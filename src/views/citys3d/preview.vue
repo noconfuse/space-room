@@ -2,7 +2,7 @@
     <div>
         <iframe id="sceneIframe" :src="iframeUrl" />
         <div class="btn-group">
-                <div class="backBtn">
+                <div class="backBtn" @click="goBack">
                     <svg-icon icon-class="arrow-back" />
                     <span>退出预览</span>
                 </div>
@@ -16,32 +16,44 @@
 </template>
 <script>
 import store from '@/store';
-
+import { getCityDetail, updateCityDetail } from '@/api/city3d';
+import { Message } from 'element-ui';
 export default {
     data() {
         return {
             iframeLoaded: false,
-            iframeUrl: process.env.VUE_APP_IFRAME_PREVIEW_URL
+            iframeUrl: process.env.VUE_APP_IFRAME_PREVIEW_URL,
+            uuid: this.$route.query.uuid
         };
     },
     computed: {
         sceneConfig() {
             return store.getters.sceneConfig;
+        },
+        cityDetail() {
+            return store.getters.cityDetail;
         }
     },
     mounted() {
-        this.initListener();
+        window.addEventListener('message', this.onMessage);
+        // getCityDetail(this.uuid).then(res => {
+        //     const { modelText } = res.data;
+
+        //     store.dispatch('citys/initSceneConfig', JSON.parse(modelText));
+        // });
+    },
+    destroyed() {
+        window.removeEventListener('message', this.onMessage);
     },
     methods: {
-        initListener() {
-            window.addEventListener('message', (event) => {
-                const { eventType } = event.data;
-                if (eventType == 'ready') {
-                    // 传入当前场景配置
-                    this.iframeLoaded = true;
-                    this.dispatchIframeEvent('him_preview', { ...this.currentScene });
-                }
-            });
+        onMessage(event) {
+            const { eventType } = event.data;
+            if (eventType == 'ready') {
+                // 传入当前场景配置
+                this.iframeLoaded = true;
+                console.log(this.sceneConfig, 'sceneConfig');
+                this.dispatchIframeEvent('him_preview', { ...this.sceneConfig });
+            }
         },
         dispatchIframeEvent(action, data) {
             const iframe = document.getElementById('sceneIframe').contentWindow;
@@ -53,8 +65,16 @@ export default {
                 this.iframeUrl
             );
         },
-        handleSubmit() {
-
+        async handleSubmit() {
+            console.log(this.sceneConfig, 'sceneConfig');
+            await updateCityDetail(this.uuid, {
+                ...this.cityDetail,
+                modelText: JSON.stringify(this.sceneConfig)
+            });
+            Message.success('提交成功');
+        },
+        goBack() {
+            this.$router.go(-1);
         }
     }
 };

@@ -2,7 +2,7 @@
     <div class="content-one">
         <template v-if="canEdit">
             <div class="box-wrapper">
-            <div v-if="currentData.title" class="modal-content">
+            <div v-if="currentData.text" class="modal-content">
                 <p>{{ currentData.title }}</p>
                 <div class="btn-group">
                     <template v-if="!showConfirmDelete">
@@ -72,7 +72,7 @@ export default {
         canEdit() {
             const currentJumpContent = this.currentEvent.jumpContent;
             const currentSeniorContent = this.currentEvent.seniorContent;
-            return !currentJumpContent.title && !currentSeniorContent.audioUrl && !currentSeniorContent.questionList.length;
+            return !currentJumpContent.toSceneId && !currentSeniorContent.audioUrl && !currentSeniorContent.questionList.length;
         },
         modalShow() {
             return store.getters.modalShow;
