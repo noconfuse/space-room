@@ -213,15 +213,25 @@ export default {
         currentNodeInEdit(nodeName) {
             if (!nodeName) return;
             this.$nextTick(() => {
+                if (nodeName.startsWith('point')) { // 热点，
+                    store.dispatch('citys/setEventModalPosition', {
+                        x: window.innerWidth / 2 - 200,
+                        y: 300
+                    });
+
+                    return;
+                }
                 const nodeMenu = this.$refs['nodeMenu'];
                 const nodeInEditEle = nodeMenu.querySelector(`[id='${nodeName}']`);
-                // 滚动条定位
-                nodeInEditEle.parentNode.scrollTop = nodeInEditEle.offsetTop - 300;
-                const nodeMenuBox = nodeMenu.getBoundingClientRect();
-                store.dispatch('citys/setEventModalPosition', {
-                    x: nodeMenuBox.x + nodeMenuBox.width + 10,
-                    y: 300
-                });
+                if (nodeInEditEle) {
+                    // 滚动条定位
+                    nodeInEditEle.parentNode.scrollTop = nodeInEditEle.offsetTop - 300;
+                    const nodeMenuBox = nodeMenu.getBoundingClientRect();
+                    store.dispatch('citys/setEventModalPosition', {
+                        x: nodeMenuBox.x + nodeMenuBox.width + 10,
+                        y: 300
+                    });
+                }
             });
         }
     },

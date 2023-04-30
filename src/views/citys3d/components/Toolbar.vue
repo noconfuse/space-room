@@ -1,23 +1,30 @@
 <template>
     <ul class="toolbar">
-        <li class="toolbar-item default" @click="handleClickToolbar('default')" />
+        <!-- <li class="toolbar-item default" @click="handleClickToolbar('default')" />
         <li class="toolbar-item rotate" @click="handleClickToolbar('rotate')" />
         <li class="toolbar-item move" @click="handleClickToolbar('move')" />
-        <li class="toolbar-item zoom" @click="handleClickToolbar('zoom')" />
-        <li class="toolbar-item point" @click="handleClickToolbar('point')" />
+        <li class="toolbar-item zoom" @click="handleClickToolbar('zoom')" /> -->
+        <li :class="`toolbar-item point ${toolbarType=='point'?'active':''}`" @click="handleClickToolbar('point')" />
         <li class="toolbar-item hide" @click="handleClickToolbar('hide')" />
     </ul>
 </template>
 <script>
+import store from '@/store';
+
 export default {
     data() {
         return {
 
         };
     },
+    computed: {
+        toolbarType() {
+            return store.getters.toolbar.activeType;
+        }
+    },
     methods: {
         handleClickToolbar(type) {
-            this.$emit('changeToolbar', type);
+            store.dispatch('citys/setToolbarType', type);
         }
     }
 };

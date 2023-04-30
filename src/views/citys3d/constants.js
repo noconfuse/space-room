@@ -10,5 +10,6 @@ export const DEFAULT_SCENE_CONFIG = {
     hideNodes: [],
     groundNode: '',
     currentNodeInEdit: '',
-    hdrPic: ''
+    hdrPic: '',
+    name: ''
 };

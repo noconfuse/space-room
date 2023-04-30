@@ -1,12 +1,29 @@
 <template>
     <div>
         <iframe id="sceneIframe" :src="iframeUrl" />
-        <div class="btn-group">
+
+        <div v-if="confirmModalShow" class="confirm-modal">
+            <svg-icon
+                icon-class="close"
+                class="icon-close"
+                @click="handleClickClose"
+            />
+            <div class="modal-title">提交该场景</div>
+            <div class="modal-content">提交审核后，您将无法继续编辑该场景</div>
+            <div class="modal-footer">
+                <div class="btn-group">
+                    <span class="btn-cancel" @click="handleClickClose">取消</span>
+                    <PanelButton :has-icon="false" @click="handleSubmit">确认提交</PanelButton>
+                </div>
+            </div>
+        </div>
+
+        <div class="bottom">
                 <div class="backBtn" @click="goBack">
                     <svg-icon icon-class="arrow-back" />
                     <span>退出预览</span>
                 </div>
-                <div class="submitBtn" @click="handleSubmit">
+                <div class="submitBtn" @click="confirmModalShow=true">
                     <svg-icon icon-class="upload-w" />
                     <span>提交审核</span>
                 </div>
@@ -18,12 +35,15 @@
 import store from '@/store';
 import { getCityDetail, updateCityDetail } from '@/api/city3d';
 import { Message } from 'element-ui';
+import PanelButton from './components/PanelButton.vue';
 export default {
+    components: { PanelButton },
     data() {
         return {
             iframeLoaded: false,
             iframeUrl: process.env.VUE_APP_IFRAME_PREVIEW_URL,
-            uuid: this.$route.query.uuid
+            uuid: this.$route.query.uuid,
+            confirmModalShow: false
         };
     },
     computed: {
@@ -38,7 +58,6 @@ export default {
         window.addEventListener('message', this.onMessage);
         // getCityDetail(this.uuid).then(res => {
         //     const { modelText } = res.data;
-
         //     store.dispatch('citys/initSceneConfig', JSON.parse(modelText));
         // });
     },
@@ -46,24 +65,23 @@ export default {
         window.removeEventListener('message', this.onMessage);
     },
     methods: {
+        handleClickClose() {
+            this.confirmModalShow = false;
+        },
         onMessage(event) {
             const { eventType } = event.data;
             if (eventType == 'ready') {
                 // 传入当前场景配置
                 this.iframeLoaded = true;
-                console.log(this.sceneConfig, 'sceneConfig');
                 this.dispatchIframeEvent('him_preview', { ...this.sceneConfig });
             }
         },
         dispatchIframeEvent(action, data) {
             const iframe = document.getElementById('sceneIframe').contentWindow;
-            iframe.postMessage(
-                {
-                    action,
-                    data
-                },
-                this.iframeUrl
-            );
+            iframe.postMessage({
+                action,
+                data
+            }, this.iframeUrl);
         },
         async handleSubmit() {
             console.log(this.sceneConfig, 'sceneConfig');
@@ -88,14 +106,16 @@ export default {
     left: 0;
     border: 0;
 }
-.btn-group{
+.bottom{
     width: 100%;
     position: fixed;
     display: flex;
     justify-content: center;
     align-items: center;
     bottom: 0.5rem;
+    pointer-events: none;
     .backBtn,.submitBtn{
+        pointer-events: auto;
         color: #fff;
         font-size: 0.2rem;
         width: 1.54rem;
@@ -116,5 +136,49 @@ export default {
     .submitBtn{
         background: #4948FF;
     }
+}
+.confirm-modal{
+    width: 5.78rem;
+    height: 2.35rem;
+    background: #3D3D3D;
+    border-radius: 0.15rem;
+    position:fixed;
+    left:50%;
+    top:50%;
+    transform: translate(-50%,-50%);
+    .icon-close{
+        position: absolute;
+        top: 0.24rem;
+        right: 0.24rem;
+        cursor: pointer;
+    }
+    .modal-title{
+        font-size: 0.2rem;
+        color: #707070;
+        text-align: center;
+        margin-top: 0.4rem;
+    }
+    .modal-content{
+        font-size: 0.22rem;
+        margin-top: 0.2rem;
+        text-align: center;
+        color: #fff;
+    }
+    .modal-footer{
+        margin-top: 0.4rem;
+        .btn-group{
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #fff;
+            font-size: 0.16rem;
+            .btn-cancel{
+                cursor: pointer;
+                margin-right: 0.35rem;
+                display: inline-block;
+            }
+        }
+    }
+
 }
 </style>

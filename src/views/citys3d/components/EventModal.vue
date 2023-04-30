@@ -26,11 +26,11 @@
         </div> -->
 
         <div class="modal-footer">
-            <el-button @click="getLastEditRange">
-                <i class="el-icon-plus" />
+            <PanelButton @click="getLastEditRange">
                 <span>添加媒体</span>
                 <UploadFile ref="cityCoverImage" :multiple="false" :limit="1" :file-list.sync="cityCoverImage" accept=".jpg,.jpeg,.png,.mp4,.mp3" style="position: absolute; left: 0; top: 0; opacity: 0; width: 100%; height: 100%" @update:fileList="updateFileList" />
-            </el-button>
+            </PanelButton>
+
             <div class="info">可上传图片、视频、音频文件</div>
             <div class="tips">
                 <img src="@/assets/images/tips-icon.png" alt="">
@@ -53,7 +53,8 @@
                 </div>
             </div>
             <div class="space" />
-            <el-button @click="handleClickFinish">完成</el-button>
+            <PanelButton :has-icon="false
+            " @click="handleClickFinish">完成</PanelButton>
             <!-- <div class="uploadBtn" @click="handleClickFinish">
                 <svg-icon icon-class="upload" />
                 <span>上传</span>
@@ -64,11 +65,13 @@
 <script>
 import store from '@/store';
 import UploadFile from '@/components/UploadPic';
+import PanelButton from './PanelButton.vue';
 
 export default {
     components: {
-        UploadFile
-    },
+    UploadFile,
+    PanelButton
+},
     props: {
         data: {
             type: Object,

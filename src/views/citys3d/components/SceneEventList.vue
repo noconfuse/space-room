@@ -6,25 +6,41 @@
                 <span>事件名称</span>
                 <span>类型</span>
             </div>
-            <draggable v-model="currentEventList" :sort="true" group="eventList" force-fallback="true" animation="500"
-                       >
-                        <transition-group>
+            <draggable
+                v-model="currentEventList"
+                :sort="true"
+                group="eventList"
+                force-fallback="true"
+                animation="500"
+            >
+                <transition-group>
+                    <div
+                        v-for="(event, index) in currentEventList"
+                        :key="`eventList_${index}`"
+                        :class="[
+                            'event-item',
+                            currentNodeInEdit == event.nodeName ? 'active' : '',
+                        ]"
+                        @click="handleChooseEvent(event)"
+                    >
+                        <span class="prefix">
+                            <svg-icon v-if="event.missTypes.length" icon-class="alert" class="icon-alert" />
+                            <svg-icon v-else icon-class="li" />
+                        </span>
+                        <span>{{ event.name }}</span>
+                        <span>{{ getEventType(event) }}</span>
+                        <div v-if="event.missTypes.length&&currentNodeInEdit == event.nodeName" class="panel-rebind">
+                            <div class="title">节点缺失</div>
+                            <el-select v-if="event.missTypes.includes(2)" placeholder="请选择跳转场景" class="p-select" :value="''" @change="handleToSceneSelect">
+                                <el-option v-for="item in allScene" :key="`scene_${item.id}`" :value="item.id" :label="item.name" />
+                            </el-select>
+                            <el-select v-if="event.missTypes.includes(1)" placeholder="请重新关联节点" class="p-select" :value="event.nodeName" @change="handleBindNodeSelect">
+                                <el-option v-for="node in allFlatNodeList" :key="`node_${node.name}`" :label="node.name" :value="node.name" />
+                            </el-select>
 
-                            <div
-                                v-for="(event, index) in currentEventList"
-                                :key="`eventList_${index}`"
-
-                                :class="[
-                                    'event-item',
-                                    currentNodeInEdit == event.nodeName ? 'active' : '',
-                                ]"
-                                @click="handleChooseEvent(event)"
-                            >
-                                <span>{{ event.name }}</span>
-                                <span>{{ getEventType(event) }}</span>
-                            </div>
-
-                        </transition-group>
+                        </div>
+                    </div>
+                </transition-group>
             </draggable>
         </div>
     </div>
@@ -38,18 +54,34 @@ export default {
         draggable
     },
     data() {
-        return {
-
-        };
+        return {};
     },
     computed: {
+        currentScene() {
+            return store.getters.currentScene;
+        },
         currentEventList: {
             get() {
                 const currentScene = store.getters.currentScene;
                 if (!currentScene) return [];
+
                 const events = Object.keys(currentScene.eventList).map(
                     (key) => {
                         const event = currentScene.eventList[key];
+                        const missTypes = []; // 0 不丢失 1 丢失节点 2 丢失跳转场景;
+                        if (!key.startsWith('point')) {
+                            const include = this.allFlatNodeList.some(node => node.name == key);
+                            if (!include) {
+                                missTypes.push(1);
+                            }
+                            if (event.jumpContent.toSceneId) {
+                                const include = this.allScene.some(scene => scene.id == event.jumpContent.toSceneId);
+                                if (!include) {
+                                    missTypes.push(2);
+                                }
+                            }
+                        }
+                        event.missTypes = missTypes;
                         event.nodeName = key;
                         return event;
                     }
@@ -57,6 +89,7 @@ export default {
                 return events.sort((a, b) => a.order - b.order);
             },
             set(eventList) {
+                console.log(eventList);
                 const events = {};
                 eventList.forEach((event, index) => {
                     events[event.nodeName] = {
@@ -72,10 +105,23 @@ export default {
         },
         currentNodeList() {
             return store.getters.currentNodeList;
+        },
+        allFlatNodeList() { // 扁平化之后nodeList
+            const nodeList = [];
+            this.currentNodeList.forEach(node => {
+                nodeList.push(node);
+                node.children.forEach(childNode => {
+                    nodeList.push(childNode);
+                });
+            });
+            return nodeList;
+        },
+        allScene() {
+            const scenes = Object.values(store.getters.sceneConfig);
+            return scenes;
         }
     },
     methods: {
-
         getEventType(event) {
             if (event.type === 1) {
                 return '弹窗';
@@ -88,6 +134,19 @@ export default {
                     return '空间音频';
                 }
             }
+        },
+        handleBindNodeSelect(nodeId) {
+            console.log(nodeId);
+            const missEvent = { ...this.currentScene.eventList[this.currentNodeInEdit] };
+            const eventList = { ...this.currentScene.eventList };
+            delete eventList[this.currentNodeInEdit];
+            eventList[nodeId] = missEvent;
+            store.dispatch('citys/updateSceneEvents', eventList);
+        },
+        handleToSceneSelect(toSceneId) {
+            const eventList = { ...this.currentScene.eventList };
+            eventList[this.currentNodeInEdit].jumpContent.toSceneId = toSceneId;
+            store.dispatch('citys/updateSceneEvents', eventList);
         },
         handleChooseEvent(item) {
             store.dispatch('citys/setNodeInEdit', item.nodeName);
@@ -136,6 +195,18 @@ export default {
             justify-content: space-between;
             align-items: center;
             cursor: pointer;
+            position: relative;
+            span:first-child{
+                width: 0.2rem;
+                position: absolute;
+                left: 0.04rem;
+                top: 50%;
+                transform: translateY(-50%);
+                .icon-alert{
+                    font-size: 0.2rem;
+                }
+            }
+
             span:last-child {
                 text-align: center;
                 width: 0.72rem;
@@ -145,6 +216,35 @@ export default {
             }
             &.active {
                 background: #4948ff;
+            }
+            .panel-rebind{
+                position: absolute;
+                top: 0;
+                right: calc(100% + 0.04rem);
+                width: 2.49rem;
+                padding: 0.15rem;
+                background: #121316;
+                border-radius: 0.15rem;
+                .title{
+                    color: #C4C4C4;
+                    text-align:center
+                }
+                .p-select{
+                    width: 100%;
+                    margin-top: 0.15rem;
+                    input{
+                        height: 0.48rem;
+                        font-size: 0.18rem;
+                        color: #121316;
+                        &::placeholder{
+                            color: #121316;
+                        }
+                    }
+                    .el-select__caret{
+                        font-size: 0.18rem;
+                        color: #121316;
+                    }
+                }
             }
         }
     }

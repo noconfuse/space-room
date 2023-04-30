@@ -22,6 +22,7 @@ const state = {
         //     name: '子场景2'
         // }
     },
+    language: '',
     currentNodeList: [
 
     ],

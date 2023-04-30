@@ -1,5 +1,5 @@
 <template>
-    <span :class="['panel-button',disabled?'disabled':'']" :style="buttonStyle" @click="emitClick">
+    <span :class="['panel-button',disabled?'disabled':'',isPressDown?'isPressed':'']" :style="buttonStyle" @click="emitClick" @mousedown="handleMouseDown" @mouseup="handleMouseUp">
         <svg-icon v-if="hasIcon" icon-class="plus" />
         <slot />
     </span>
@@ -17,7 +17,7 @@ export default {
 
     },
     data() {
-        return {};
+        return { isPressDown: false };
     },
     computed: {
         buttonStyle() {
@@ -32,6 +32,12 @@ export default {
     methods: {
         emitClick() {
             this.$emit('click');
+        },
+        handleMouseDown() {
+            this.isPressDown = true;
+        },
+        handleMouseUp() {
+            this.isPressDown = false;
         }
     }
 };
@@ -49,6 +55,13 @@ export default {
     justify-content: space-between;
     align-items: center;
     color: #fff;
+    position: relative;
+    &:hover{
+        background-color: #6D6DFF;
+    }
+    &.isPressed{
+        background-color: #0E0DDC;
+    }
     svg {
         margin-right: 0.1rem;
     }

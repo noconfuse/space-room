@@ -12,7 +12,7 @@
                         <div :class="`menu-item ${mainScene.id==currentScene.id?'active':''}`" @click="handleSwitchScene(mainScene)">
                             <span>{{ mainScene.name }}</span>
                             <span class="icon-group">
-                                <span class="icon-wrapper" @click="handleReplaceScene(mainScene)">
+                                <span class="icon-wrapper" @click.stop="handleReplaceScene(mainScene)">
                                     <svg-icon
                                         icon-class="replace"
                                         class="icon-replace"
@@ -25,19 +25,19 @@
                     <div class="devide-H" />
                     <div class="second-item">
                         <div class="menu-cate">子场景</div>
-                        <div v-for="scene in childScene" :class="`menu-item ${scene.id==currentScene.id?'active':''}`" @click="handleSwitchScene(scene)">
+                        <div v-for="scene in childScene" :class="`menu-item ${scene.id==currentScene.id?'active':''}`" @click.self="handleSwitchScene(scene)">
                             <span v-if="editSceneId!==scene.id" class="menu-text">
                                 {{ scene.name }}
                             </span>
                             <input v-else type="text" class="editInput" :value="scene.name" @blur="editSceneId=''" @input="handleInput(scene,$event)">
                             <span class="icon-group">
-                                <span v-if="confirmDeleteSceneId==scene.id" class="confirm-delete-btn" @click="handleConfirmDeleteScene(scene)">确认删除</span>
+                                <span v-if="confirmDeleteSceneId==scene.id" class="confirm-delete-btn" @click.stop="handleConfirmDeleteScene(scene)">确认删除</span>
                                 <template v-else>
-                                    <span class="icon-wrapper" @click="handleRename(scene)">
+                                    <span class="icon-wrapper" @click.stop="handleRename(scene)">
                                         <svg-icon icon-class="edit" />
                                         <span>重命名</span>
                                     </span>
-                                    <span class="icon-wrapper" @click="handleReplaceScene(scene)">
+                                    <span class="icon-wrapper" @click.stop="handleReplaceScene(scene)">
                                         <svg-icon
                                             icon-class="replace"
                                             class="icon-replace"
@@ -46,7 +46,7 @@
                                     </span>
                                     <span
                                         class="icon-wrapper"
-                                        @click="handleDeleteScene(scene)"
+                                        @click.stop="handleDeleteScene(scene)"
                                     >
                                         <svg-icon icon-class="delete" />
                                         <span>删除</span>
@@ -110,8 +110,7 @@ export default {
         document.body.removeEventListener('click', this.collposeSubMenu);
     },
     methods: {
-        expandSubMenu(event) {
-            event.stopPropagation();
+        expandSubMenu() {
             this.menuIsOpen = true;
         },
         handleDeleteScene(scene) {
@@ -126,14 +125,16 @@ export default {
                 show: true
             });
         },
-        collposeSubMenu(event) {
+        collposeSubMenu() {
+            this.confirmDeleteSceneId = '';
             this.menuIsOpen = false;
         },
         handleRename(scene) {
             this.editSceneId = scene.id;
         },
-        handleInput(scene, event) {
+        handleInput(scene) {
             const targetValue = event.target.value;
+            // TODO: 校验重复名称
             store.dispatch('citys/addSceneConfig', {
                 sceneId: scene.id,
                 config: {
@@ -149,6 +150,7 @@ export default {
             });
         },
         handleSwitchScene(scene) {
+            this.confirmDeleteSceneId = '';
             store.dispatch('citys/setCurrentSceneId', scene.id);
         }
     }

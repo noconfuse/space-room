@@ -23,7 +23,7 @@ import EventModal from './components/EventModal.vue';
 import BindEvent from './components/BindEvent.vue';
 
 import store from '@/store';
-import { getCityDetail } from '@/api/city3d';
+// import { getCityDetail } from '@/api/city3d';
 export default {
     name: 'Login',
     components: {
@@ -48,6 +48,9 @@ export default {
         },
         currentScene() {
             return store.getters.currentScene;
+        },
+        toolbarType() {
+            return store.getters.toolbar.activeType;
         }
     },
     watch: {
@@ -59,6 +62,13 @@ export default {
                     return;
                 }
                 this.dispatchIframeEvent('him_update', { ...newValue });
+            }
+        },
+        toolbarType(value) {
+            if (value == 'point') {
+                this.dispatchIframeEvent('him_active_pick', true);
+            } else {
+                this.dispatchIframeEvent('him_active_pick', false);
             }
         }
     },
@@ -90,6 +100,10 @@ export default {
             }
             if (eventType == 'modelAdded') {
                 store.dispatch('citys/setCurrentNodeList', data);
+            }
+            if (eventType == 'onPickPoint') {
+                store.dispatch('citys/setToolbarType', '');
+                store.dispatch('citys/setNodeInEdit', 'point_' + JSON.stringify(data.point));
             }
         },
         dispatchIframeEvent(action, data) {
