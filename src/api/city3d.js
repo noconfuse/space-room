@@ -15,3 +15,11 @@ export function updateCityDetail(uuid, data) {
         data
     });
 }
+
+export function authorUpdate(uuid, data) {
+    return request({
+        url: `${API_PREFIX_BUSSINESS}/info/exhibition/hall/city/authorUpdate/${uuid}`,
+        method: 'put',
+        data
+    });
+}
