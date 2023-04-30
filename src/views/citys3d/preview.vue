@@ -33,7 +33,8 @@
 </template>
 <script>
 import store from '@/store';
-import { getCityDetail, updateCityDetail } from '@/api/city3d';
+import { getCityDetail } from '@/api/city3d';
+import { authorUpdate } from '@/api';
 import { Message } from 'element-ui';
 import PanelButton from './components/PanelButton.vue';
 export default {
@@ -85,10 +86,12 @@ export default {
         },
         async handleSubmit() {
             console.log(this.sceneConfig, 'sceneConfig');
-            await updateCityDetail(this.uuid, {
+            await authorUpdate({
+                uuid: this.uuid,
                 ...this.cityDetail,
                 modelText: JSON.stringify(this.sceneConfig)
             });
+
             Message.success('提交成功');
         },
         goBack() {
