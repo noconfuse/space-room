@@ -66,7 +66,7 @@
                 </div>
             </div>
         </el-form>
-        <div v-if="form.checkState != 2" class="next tongzhi" @click="handleConfirm">保存3D（测试用）</div>
+        <!-- <div v-if="form.checkState != 2" class="next tongzhi" @click="handleConfirm">保存3D（测试用）</div> -->
         <div v-if="form.checkState != 2 && disabledSave" class="next" :class="disabledSave">下一步</div>
         <div v-if="form.checkState != 2 && !disabledSave" class="next active" @click="enterCity">下一步</div>
         <div class="exit" @click="logout">退出登录</div>

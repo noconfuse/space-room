@@ -247,7 +247,7 @@ export default {
             this.edit = true
         },
         async handleCheck (row) {
-            this.$router.push('/citys3d?uuid=' + row.uuid)
+            window.open('http://47.114.166.220:11211/citys3d?uuid=' + row.uuid, '_blank')
         },
         queryCountryList() {
             api.queryCountryList(-1).then(res => {
