@@ -34,7 +34,7 @@
 <script>
 import store from '@/store';
 // import { getCityDetail } from '@/api/city3d';
-import API from '@/api';
+import { authorUpdate } from '@/api/city3d';
 import { Message } from 'element-ui';
 import PanelButton from './components/PanelButton.vue';
 export default {
@@ -105,9 +105,7 @@ export default {
         },
         async handleSubmit() {
             console.log(this.sceneConfig, 'sceneConfig');
-            console.log(this.cityDetail, this.language);
-            await API.authorUpdate({
-                uuid: this.uuid,
+            await authorUpdate(this.uuid, {
                 ...this.cityDetail,
                 modelText: JSON.stringify({
                     language: this.language,
