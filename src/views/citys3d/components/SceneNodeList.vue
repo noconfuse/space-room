@@ -160,7 +160,7 @@
                 </span>
             </div>
             <div class="border-top btn-group">
-                <div>
+                <div @click="handleGoSetLanguage">
                     <svg-icon icon-class="language" />
                     <span>默认语言</span>
                 </div>
@@ -286,6 +286,12 @@ export default {
         },
         handleClickPreview() {
             this.$router.push({ name: 'citysPreview', query: {
+                uuid: this.$route.query.uuid
+            } });
+        },
+        handleGoSetLanguage() {
+            this.$router.replace({ name: 'citysPrepare', query: {
+                isSetLang: true,
                 uuid: this.$route.query.uuid
             } });
         }

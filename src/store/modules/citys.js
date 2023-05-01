@@ -72,7 +72,6 @@ const mutations = {
             throw new Error('缺少必要参数');
         }
         const cScene = state.sceneConfig[currentSceneId];
-        debugger;
         cScene.eventList[cScene.currentNodeInEdit].jumpContent = data;
     },
     UPDATE_CURRENT_EVENT_MODAL: (state, data) => {
@@ -134,6 +133,9 @@ const mutations = {
     },
     SET_EVENT_MODAL_POSITION: (state, eventModalPosition) => {
         state.eventModalPosition = eventModalPosition;
+    },
+    SET_LANGUAGE: (state, language) => {
+        state.language = language;
     }
 };
 
@@ -272,6 +274,9 @@ const actions = {
     },
     setEventModalPosition({ commit }, position) {
         commit('SET_EVENT_MODAL_POSITION', position);
+    },
+    setLanguage({ commit }, lang) {
+        commit('SET_LANGUAGE', lang);
     }
 };
 

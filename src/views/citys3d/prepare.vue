@@ -1,7 +1,6 @@
 <template>
     <div class="prepare-page">
         <img class="logo" src="@/assets/images/logo.png" alt="logo">
-
         <div v-if="loadingStatus==0" class="upload-container">
             <el-upload
                 ref="uploadArea"
@@ -50,22 +49,40 @@ export default {
             progressRate: 0,
             loadingStatus: 0,
             languageSeted: false,
-            cityDetail: {},
-            uuid: ''
+            cityDetail: {}
         };
     },
-    mounted() {
-        this.uuid = this.$route.query.uuid;
+    computed: {
+        lang() {
+            return store.getters.language;
+        },
+        isSetLang() {
+            return this.$route.query.isSetLang;
+        },
+        uuid() {
+            return this.$route.query.uuid;
+        }
+    },
+    created() {
+        if (this.isSetLang) {
+            this.loadingStatus = 2;
+            return;
+        }
         getCityDetail(this.uuid).then((res) => {
             const { data } = res;
             this.cityDetail = data;
             store.dispatch('citys/setCityDetail', data);
+            const sceneDetail = JSON.parse(this.cityDetail.modelText);
+            store.dispatch('citys/setLanguage', sceneDetail.language);
+            this.languageSeted = true;
         });
     },
     methods: {
         handleNext() {
             this.languageSeted = true;
             if (this.loadingStatus == 2) {
+                this.loadingStatus = 0;
+                this.languageSeted = false;
                 this.$router.push({
                     name: 'citys3d',
                     query: {
@@ -103,11 +120,6 @@ export default {
 
                 store.dispatch('citys/initSceneConfig', sceneConfig);
 
-                // await updateCityDetail(this.uuid, {
-                //     ...this.cityDetail,
-                //     modelLinkUrl: fileUrl
-                // });
-
                 if (!this.languageSeted) {
                     return;
                 }
@@ -118,8 +130,6 @@ export default {
                     }
                 });
             }
-            console.log(res);
-            // 保存场景
         }
     }
 };

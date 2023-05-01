@@ -402,7 +402,7 @@ export default {
         }
     }
     .question-container {
-        min-height: 3.66rem;
+        /* min-height: 3.66rem; */
     }
     .question-list {
         .question-item {

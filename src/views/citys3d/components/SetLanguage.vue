@@ -26,6 +26,7 @@
 </template>
 <script>
 import { queryLanguageList } from '@/api/language';
+import store from '@/store';
 import PanelButton from './PanelButton.vue';
 export default {
     components: { PanelButton },
@@ -44,6 +45,7 @@ export default {
     methods: {
         handleClickNext() {
             this.$emit('next');
+            store.dispatch('citys/setLanguage', this.languageSelected.languageCode);
         },
         handleChooseLang(lang) {
             this.languageSelected = lang;

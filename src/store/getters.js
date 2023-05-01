@@ -33,7 +33,8 @@ const getters = {
     currentNodeList: state => state.citys.currentNodeList,
     isPreview: state => state.citys.isPreview,
     cityDetail: state => state.citys.cityDetail,
-    eventModalPosition: state => state.citys.eventModalPosition
+    eventModalPosition: state => state.citys.eventModalPosition,
+    language: state => state.citys.language
 };
 
 export default getters;

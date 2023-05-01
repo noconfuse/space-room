@@ -33,8 +33,8 @@
 </template>
 <script>
 import store from '@/store';
-import { getCityDetail } from '@/api/city3d';
-import { authorUpdate } from '@/api';
+// import { getCityDetail } from '@/api/city3d';
+import API from '@/api';
 import { Message } from 'element-ui';
 import PanelButton from './components/PanelButton.vue';
 export default {
@@ -43,7 +43,7 @@ export default {
         return {
             iframeLoaded: false,
             iframeUrl: process.env.VUE_APP_IFRAME_PREVIEW_URL,
-            uuid: this.$route.query.uuid,
+
             confirmModalShow: false
         };
     },
@@ -53,6 +53,24 @@ export default {
         },
         cityDetail() {
             return store.getters.cityDetail;
+        },
+        language() {
+            return store.getters.language;
+        },
+        uuid() {
+            return this.$route.query.uuid;
+        }
+    },
+    beforeRouteEnter(to, from, next) {
+        if (!store.getters.cityDetail.uuid) {
+            next({
+                name: 'citysPrepare',
+                query: {
+                    uuid: to.query.uuid
+                }
+            });
+        } else {
+            next();
         }
     },
     mounted() {
@@ -75,6 +93,7 @@ export default {
                 // 传入当前场景配置
                 this.iframeLoaded = true;
                 this.dispatchIframeEvent('him_preview', { ...this.sceneConfig });
+                this.dispatchIframeEvent('him_setLang', this.language);
             }
         },
         dispatchIframeEvent(action, data) {
@@ -86,12 +105,16 @@ export default {
         },
         async handleSubmit() {
             console.log(this.sceneConfig, 'sceneConfig');
-            await authorUpdate({
+            console.log(this.cityDetail, this.language);
+            await API.authorUpdate({
                 uuid: this.uuid,
                 ...this.cityDetail,
-                modelText: JSON.stringify(this.sceneConfig)
+                modelText: JSON.stringify({
+                    language: this.language,
+                    sceneConfig: this.sceneConfig
+                })
             });
-
+            this.confirmModalShow = false;
             Message.success('提交成功');
         },
         goBack() {
