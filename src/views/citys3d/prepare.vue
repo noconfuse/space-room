@@ -70,11 +70,26 @@ export default {
         }
         getCityDetail(this.uuid).then((res) => {
             const { data } = res;
-            this.cityDetail = data;
+            this.cityDetail = {
+                ...data,
+                authorName: this.$route.query.authorName,
+                authorEmail: this.$route.query.authorEmail,
+                authorPhone: this.$route.query.authorPhone,
+                mechanismName: this.$route.query.mechanismName
+            };
             store.dispatch('citys/setCityDetail', data);
-            const sceneDetail = JSON.parse(this.cityDetail.modelText);
-            store.dispatch('citys/setLanguage', sceneDetail.language);
-            this.languageSeted = true;
+            if (this.cityDetail.modelText) {
+                const sceneDetail = JSON.parse(this.cityDetail.modelText);
+                store.dispatch('citys/initSceneConfig', sceneDetail.sceneConfig);
+                store.dispatch('citys/setLanguage', sceneDetail.language);
+                this.languageSeted = true;
+                this.$router.replace({
+                    name: 'citys3d',
+                    query: {
+                        uuid: this.uuid
+                    }
+                });
+            }
         });
     },
     methods: {

@@ -137,7 +137,11 @@ export default {
             this.$router.push({
                 name: 'citysPrepare',
                 query: {
-                    uuid: this.form.uuid
+                    uuid: this.form.uuid,
+                    authorName: this.form.authorName,
+                    authorEmail: this.form.authorEmail,
+                    authorPhone: this.form.authorPhone,
+                    mechanismName: this.form.mechanismName
                 }
             });
         },
