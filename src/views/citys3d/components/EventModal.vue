@@ -112,6 +112,8 @@ export default {
             this.lastEditRange = window.getSelection().getRangeAt(0);
         },
         updateFileList(fileList) {
+            // 上传成功后清除记录  不然只能传一次
+            this.cityCoverImage = []
             const url = fileList[0].url;
             let newConten = '';
             // <p> </p>必须要跟  不然添加媒体之后光标移不下去
