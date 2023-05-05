@@ -26,10 +26,11 @@
         </div> -->
 
         <div class="modal-footer">
-            <PanelButton @click="getLastEditRange">
+            <el-button @click="getLastEditRange">
+                <i class="el-icon-plus"></i>
                 <span>添加媒体</span>
                 <UploadFile ref="cityCoverImage" :multiple="false" :limit="1" :file-list.sync="cityCoverImage" accept=".jpg,.jpeg,.png,.mp4,.mp3" style="position: absolute; left: 0; top: 0; opacity: 0; width: 100%; height: 100%" @update:fileList="updateFileList" />
-            </PanelButton>
+            </el-button>
 
             <div class="info">可上传图片、视频、音频文件</div>
             <div class="tips">
