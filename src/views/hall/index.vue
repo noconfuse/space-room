@@ -307,7 +307,7 @@ export default {
             });
         },
         async handleCheck (row, index) {
-            this.$router.push('/citys3d?uuid=' + row.uuid)
+            window.open('http://47.114.166.220:11211/citys3d?uuid=' + row.uuid, '_blank')
         },
         async handleEdit (row, index) {
             this.optType = 'edit';

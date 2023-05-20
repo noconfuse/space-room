@@ -262,6 +262,7 @@ export default {
             const res = await uploadPic(file);
             loading.close();
             const { data } = res;
+            document.getElementById('hdrUpload').value = null;
             store.dispatch('citys/updateCurrentHdrPic', data);
         }
     }
