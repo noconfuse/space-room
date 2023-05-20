@@ -20,7 +20,7 @@
                     <svg-icon v-else icon-class="edit" />
                     <span>重命名</span>
                 </span>
-                <span class="icon-wrapper" @click="replaceSceneModel">
+                <span class="icon-wrapper" @click="replaceSceneModel(currentScene.id)">
                     <svg-icon icon-class="replace" class="icon-replace" />
                     <span>替换</span>
                 </span>
@@ -34,7 +34,7 @@
                 </span>
             </span>
         </div>
-        <div class="panel-content">
+        <div ref="nodeContainer" class="panel-content">
             <div
                 v-for="node in currentNodeList"
                 :id="node.name"
@@ -222,15 +222,27 @@ export default {
                     return;
                 }
                 const nodeMenu = this.$refs['nodeMenu'];
+                const nodeContainer = this.$refs['nodeContainer'];
                 const nodeInEditEle = nodeMenu.querySelector(`[id='${nodeName}']`);
                 if (nodeInEditEle) {
-                    // 滚动条定位
-                    nodeInEditEle.parentNode.scrollTop = nodeInEditEle.offsetTop - 300;
+                    // 判断点击节点是否在可视范围内
                     const nodeMenuBox = nodeMenu.getBoundingClientRect();
-                    store.dispatch('citys/setEventModalPosition', {
-                        x: nodeMenuBox.x + nodeMenuBox.width + 10,
-                        y: 300
-                    });
+                    const nodeContainerBox = nodeContainer.getBoundingClientRect();
+                    const nodeInEditEleBox = nodeInEditEle.getBoundingClientRect();
+
+                    if (nodeInEditEleBox.y + nodeInEditEleBox.height < nodeContainerBox.y || nodeInEditEleBox.y > nodeContainerBox.y + nodeContainerBox.height) { // 超出
+                        // 滚动条定位
+                        nodeContainerBox.scrollTop += nodeInEditEleBox.y - nodeContainerBox.y - 300;
+                        store.dispatch('citys/setEventModalPosition', {
+                            x: nodeMenuBox.x + nodeMenuBox.width + 10,
+                            y: 300
+                        });
+                    } else {
+                        store.dispatch('citys/setEventModalPosition', {
+                            x: nodeMenuBox.x + nodeMenuBox.width + 10,
+                            y: nodeInEditEleBox.y
+                        });
+                    }
                 }
             });
         }
@@ -278,6 +290,7 @@ export default {
         },
 
         handleChooseNode(nodeName) {
+            if (nodeName == this.currentGroundNode) return;
             store.dispatch('citys/setNodeInEdit', nodeName);
         },
 

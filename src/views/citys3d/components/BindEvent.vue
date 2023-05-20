@@ -1,5 +1,5 @@
 <template>
-    <div v-if="eventModalPosition" class="menu-panel event-bind" :style="{ top: eventModalPosition.y + 'px',left:eventModalPosition.x+'px' }">
+    <div v-if="eventModalPosition" ref="domRef" class="menu-panel event-bind" :style="{ top: domPosition.y + 'px',left:domPosition.x+'px' }">
         <div class="panel-title">
             <span> 添加事件 </span>
             <svg-icon icon-class="close" class="icon-close" @click="handleClickClose" />
@@ -39,13 +39,6 @@ export default {
         EventSeniorEdit,
         EventModal
     },
-    props: {
-        position: {
-            type: Object,
-            default: () => { }
-        }
-
-    },
     data() {
         return {
             eidtModalShow: false,
@@ -63,7 +56,8 @@ export default {
                     type: 3,
                     name: '高级'
                 }
-            ]
+            ],
+            domPosition: { x: 0, y: 0 }
         };
     },
 
@@ -90,6 +84,20 @@ export default {
             return comName;
         }
 
+    },
+    watch: {
+        eventModalPosition(position) {
+            if (!position) return;
+            const domPosition = { ...position };
+            this.$nextTick(() => {
+                const selfHeight = this.$refs['domRef'].offsetHeight;
+                // 限制自己不超过窗口
+                if (position.y + selfHeight >= window.innerHeight) {
+                    domPosition.y = window.innerHeight - selfHeight;
+                }
+                this.domPosition = domPosition;
+            });
+        }
     },
 
     methods: {

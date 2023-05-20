@@ -1,15 +1,14 @@
 <template>
     <div class="menu-panel sceneAttr">
-
+        <input id="hdrUpload" type="file" accept=".hdr" :multiple="false" :limit="1" @change="updateFileList">
         <div class="panel-title">场景属性</div>
         <div class="panel-content">
             <div class="attr-text">环境</div>
             <div class="attr-text">
                 <span> HDR环境贴图 </span>
-                <PanelButton :has-icon="false">
+                <PanelButton :has-icon="false" @click="chooseHdr">
                     <svg-icon icon-class="upload-w" />
                     <span>上传</span>
-                    <UploadFile :multiple="false" :limit="1" accept=".hdr" style="position: absolute; left: 0; top: 0; opacity: 0; width: 100%; height: 100%" @update:fileList="updateFileList" />
                 </PanelButton>
             </div>
             <div class="attr-item">
@@ -121,13 +120,13 @@
     </div>
 </template>
 <script>
+import { uploadPic } from '@/api/upload';
 import store from '@/store';
 import PanelButton from './PanelButton.vue';
-import UploadFile from '@/components/UploadPic/index.vue';
 export default {
     components: {
-        PanelButton,
-        UploadFile
+        PanelButton
+
     },
     data() {
         return {};
@@ -247,20 +246,30 @@ export default {
         }
     },
     methods: {
-        handleUploadHDR() {
-            const input = document.getElementById('uploadFile');
+        chooseHdr() {
+            const input = document.getElementById('hdrUpload');
             input.click();
         },
-        async updateFileList(fileList) {
-            const url = fileList[0].url;
-            store.dispatch('citys/updateCurrentHdrPic', url);
+
+        async updateFileList(event) {
+            const file = event.target.files[0];
+            const loading = this.$loading({
+                lock: true,
+                text: 'Loading',
+                spinner: 'el-icon-loading',
+                background: 'rgba(0, 0, 0, 0.7)'
+            });
+            const res = await uploadPic(file);
+            loading.close();
+            const { data } = res;
+            store.dispatch('citys/updateCurrentHdrPic', data);
         }
     }
 };
 </script>
 
 <style lang="scss">
-#uploadFile{
+#hdrUpload{
     height: 0;
     visibility: hidden;
 }

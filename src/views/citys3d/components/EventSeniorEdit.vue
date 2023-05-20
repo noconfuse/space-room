@@ -122,7 +122,7 @@
                     <div class="audio-name">
                         <span v-if="isUploading" class="audio-u-tip">上传中</span>
                         <template v-else>
-                            <span class="audio-f">街道上熙熙攘攘的人声.mp3</span>
+                            <span class="audio-f">{{ filename }}</span>
                             <svg-icon icon-class="replace" class="icon-replace" @click="triggerUpload" />
                         </template>
                     </div>
@@ -186,6 +186,7 @@ export default {
                     type: 2
                 }
             ],
+            filename: '',
             confirmAudioDelete: false
         };
     },
@@ -224,9 +225,11 @@ export default {
         async handleFileChange(event) {
             this.editType = 2;
             const file = event.target.files[0];
+            if (!file) return;
             this.isUploading = true;
             const res = await uploadPic(file);
             this.isUploading = false;
+            this.filename = file.name;
 
             const { data } = res;
             store.dispatch('citys/updateCurrentEventSenior', {

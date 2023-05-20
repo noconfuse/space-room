@@ -11,7 +11,7 @@
         </div>
         <div class="modal-content">
             <span v-if="!currentModalData.text" class="edit-placehold">输入正文内容或拖拽图片、视频、音频上传</span>
-            <div ref="modal-content-edit" class="modal-content-edit" :contenteditable="true" @input="hanldeInput" v-html="modalData.text" />
+            <div ref="modal-content-edit" class="modal-content-edit" :contenteditable="true" @input="hanldeInput" @blur="handleBlur" v-html="currentModalData.text" />
         </div>
         <!-- <div class="upload-mask" v-if="showFileMak">
             <span class="text">拖拽图片、视频、音频到此处上传</span>
@@ -26,11 +26,12 @@
         </div> -->
 
         <div class="modal-footer">
-            <PanelButton @click="getLastEditRange">
+            <PanelButton @click="triggerChooseMedia">
+                <!-- <i class="el-icon-plus" /> -->
                 <span>添加媒体</span>
-                <UploadFile ref="cityCoverImage" :multiple="false" :limit="1" :file-list.sync="cityCoverImage" accept=".jpg,.jpeg,.png,.mp4,.mp3" style="position: absolute; left: 0; top: 0; opacity: 0; width: 100%; height: 100%" @update:fileList="updateFileList" />
+                <input id="uploadMediaInput" type="file" accept=".jpg,.jpeg,.png,.mp4,.mp3" :limit="1" :multiple="false" @change="fileChange">
+                <!-- <UploadFile ref="cityCoverImage" :multiple="false" :limit="1" :file-list.sync="cityCoverImage" accept=".jpg,.jpeg,.png,.mp4,.mp3" style="position: absolute; left: 0; top: 0; opacity: 0; width: 100%; height: 100%" @update:fileList="updateFileList" /> -->
             </PanelButton>
-
             <div class="info">可上传图片、视频、音频文件</div>
             <div class="tips">
                 <img src="@/assets/images/tips-icon.png" alt="">
@@ -64,14 +65,13 @@
 </template>
 <script>
 import store from '@/store';
-import UploadFile from '@/components/UploadPic';
 import PanelButton from './PanelButton.vue';
+import { uploadPic } from '@/api/upload';
 
 export default {
     components: {
-    UploadFile,
-    PanelButton
-},
+        PanelButton
+    },
     props: {
         data: {
             type: Object,
@@ -85,11 +85,7 @@ export default {
             showPlus: true,
             showFileSelector: false,
             showFileMak: false,
-            lastEditRange: null, // 最后光标
-            modalData: {
-                title: '',
-                text: ''
-            }
+            lastEditRange: null // 最后光标
         };
     },
     computed: {
@@ -99,24 +95,45 @@ export default {
         currentModalData() {
             return store.getters.currentEvent.modalContent;
         }
-
+//         modalShow() {
+//             return true;
+//         },
+//         currentModalData() {
+//             return { title: '', text: `<div>
+//   <p>
+//     回顾万国建筑群的交织纵横（关于这个事件的标题）
+//   </p>
+//   <video controls src="http://him-project.oss-cn-shanghai.aliyuncs.com/other/2023-03-29/Shanghai_Bund.mp4"></video>
+//   <p>
+//     回顾万国建筑群的交织纵横（关于这个事件的标题）
+//   </p>
+// </div>` };
+//         }
     },
-    watch: {
-        modalShow() {
-            this.modalData.text = this.currentModalData.text;
-        }
-    },
-
     methods: {
-        getLastEditRange() {
-            this.lastEditRange = window.getSelection().getRangeAt(0);
+        triggerChooseMedia() {
+            document.getElementById('uploadMediaInput').click();
         },
-        updateFileList(fileList) {
-            const url = fileList[0].url;
+        async fileChange(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const loading = this.$loading({
+                lock: true,
+                text: 'Loading',
+                spinner: 'el-icon-loading',
+                background: 'rgba(0, 0, 0, 0.7)'
+            });
+            const res = await uploadPic(file);
+            document.getElementById('uploadMediaInput').value = null;
+            loading.close();
+            const { data } = res;
+            this.updateFileList(data);
+        },
+        updateFileList(url) {
             let newConten = '';
             // <p> </p>必须要跟  不然添加媒体之后光标移不下去
             if (url.includes('.jpg') || url.includes('.jpeg') || url.includes('.png')) {
-                newConten = `<img src="${url}"/><p> </p>`;
+                newConten = `<img src="${url}"/>`;
             } else if (url.includes('.mp4')) {
                 newConten = `<video controls src="${url}"></video><p> </p>`;
             } else if (url.includes('.mp3')) {
@@ -127,7 +144,6 @@ export default {
             // 获取选定对象
             const selection = getSelection();
             // 判断是否有最后光标对象存在
-            console.log(this.lastEditRange);
             if (this.lastEditRange) {
                 // 存在最后光标对象，选定对象清除所有光标并添加最后光标还原之前的状态
                 selection.removeAllRanges();
@@ -139,26 +155,34 @@ export default {
             const textNode = range.startContainer;
             // 获取光标位置
             const rangeStartOffset = range.startOffset;
-            // 文本节点在光标位置处插入媒体文件
-            console.log(rangeStartOffset, 'start');
-            textNode.insertData(rangeStartOffset, newConten);
-            // 光标移动到到原来的位置加上新内容的长度
-            range.setStart(textNode, rangeStartOffset + newConten.leng);
-            // 光标开始和光标结束重叠
-            range.collapse(true);
-            // 清除选定对象的所有光标对象
-            selection.removeAllRanges();
+            console.log(textNode);
+            if (textNode.nodeType == 3) {
+                debugger;
+                // 文本节点在光标位置处插入媒体文件
+                textNode.insertData(rangeStartOffset, newConten);
+                // 光标移动到到原来的位置加上新内容的长度
+                // range.setStart(textNode, rangeStartOffset + newConten.length);
+                this.currentModalData.text = this.$refs['modal-content-edit'].innerHTML.replace(/\&lt\;/g, '<').replace(/\&gt\;/g, '>');
 
-            // this.currentModalData.text = this.$refs['modal-content-edit'].innerHTML.replace(/\&lt\;/g, '<').replace(/\&gt\;/g, '>');
-            store.dispatch('citys/updateCurrentEventModal', {
-                title: this.currentModalData.title,
-                text: this.$refs['modal-content-edit'].innerHTML.replace(/\&lt\;/g, '<').replace(/\&gt\;/g, '>')
-            });
-            this.modalData.text = this.currentModalData.text;
-            // 插入新的光标对象
-            this.$nextTick(() => {
-                selection.addRange(range);
-            });
+                // 插入新的光标对象
+                this.$nextTick(() => {
+                    range.setStart(textNode, rangeStartOffset + newConten.length);
+                });
+            } else {
+                const newDom = range.createContextualFragment(newConten);
+                textNode.appendChild(newDom);
+                this.currentModalData.text = this.$refs['modal-content-edit'].innerHTML;
+                this.$nextTick(() => {
+                    // range.setStartAfter(newDom.childNodes[0]);
+                });
+                // const afterNode = textNode.childNodes[rangeStartOffset]
+                // textNode.insertBefore()
+            }
+
+            // // 光标开始和光标结束重叠
+            // range.collapse(true);
+            // // 清除选定对象的所有光标对象
+            // selection.removeAllRanges();
         },
         selectFileType(v) {
             this.showPlus = false;
@@ -167,11 +191,20 @@ export default {
             this.accept = v;
         },
         hanldeInput(event) {
-            const targetValue = event.target.innerText;
-            store.dispatch('citys/updateCurrentEventModal', {
+            // const targetValue = event.target.innerText;
+            // console.log(targetValue);
+            // store.dispatch('citys/updateCurrentEventModal', {
+            //     title: this.currentModalData.title,
+            //     text: targetValue
+            // });
+        },
+        handleBlur(event) {
+            const targetValue = event.target.innerHTML;
+             store.dispatch('citys/updateCurrentEventModal', {
                 title: this.currentModalData.title,
                 text: targetValue
             });
+            this.lastEditRange = window.getSelection().getRangeAt(0);
         },
         handleTitleInput(event) {
             const targetValue = event.target.value;
@@ -188,6 +221,11 @@ export default {
 };
 </script>
 <style lang="scss">
+#uploadMediaInput{
+    visibility: hidden;
+    height: 0;
+    width:0
+}
 .event-modal {
     top: 50%;
     left: 50%;

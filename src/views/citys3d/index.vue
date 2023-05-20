@@ -21,7 +21,8 @@ import Toolbar from './components/Toolbar.vue';
 import UploadModal from './components/UploadModal.vue';
 import EventModal from './components/EventModal.vue';
 import BindEvent from './components/BindEvent.vue';
-
+let loading;
+let loadingType;
 import store from '@/store';
 // import { getCityDetail } from '@/api/city3d';
 export default {
@@ -104,6 +105,20 @@ export default {
             if (eventType == 'onPickPoint') {
                 store.dispatch('citys/setToolbarType', '');
                 store.dispatch('citys/setNodeInEdit', 'point_' + JSON.stringify(data.point));
+            }
+            if (eventType == 'assetsLoading') {
+                if (!loading) {
+                    loading = this.$loading({
+                       lock: true,
+                       text: 'Loading',
+                       spinner: 'el-icon-loading',
+                       background: 'rgba(0, 0, 0, 0.7)'
+                   });
+                }
+                if (data.loaded == data.total) {
+                    loading.close();
+                    loading = undefined;
+                }
             }
         },
         dispatchIframeEvent(action, data) {
