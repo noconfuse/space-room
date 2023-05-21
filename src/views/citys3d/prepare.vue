@@ -77,7 +77,7 @@ export default {
                 authorPhone: this.$route.query.authorPhone,
                 mechanismName: this.$route.query.mechanismName
             };
-            store.dispatch('citys/setCityDetail', data);
+            store.dispatch('citys/setCityDetail', { ...this.cityDetail });
             if (this.cityDetail.modelText) {
                 const sceneDetail = JSON.parse(this.cityDetail.modelText);
                 store.dispatch('citys/initSceneConfig', sceneDetail.sceneConfig);

@@ -22,7 +22,6 @@ import UploadModal from './components/UploadModal.vue';
 import EventModal from './components/EventModal.vue';
 import BindEvent from './components/BindEvent.vue';
 let loading;
-let loadingType;
 import store from '@/store';
 // import { getCityDetail } from '@/api/city3d';
 export default {
