@@ -232,7 +232,7 @@ export default {
 
                     if (nodeInEditEleBox.y + nodeInEditEleBox.height < nodeContainerBox.y || nodeInEditEleBox.y > nodeContainerBox.y + nodeContainerBox.height) { // 超出
                         // 滚动条定位
-                        nodeContainerBox.scrollTop += nodeInEditEleBox.y - nodeContainerBox.y - 300;
+                        nodeContainer.scrollTop += nodeInEditEleBox.y - nodeContainerBox.y - 300;
                         store.dispatch('citys/setEventModalPosition', {
                             x: nodeMenuBox.x + nodeMenuBox.width + 10,
                             y: 300
