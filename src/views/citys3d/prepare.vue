@@ -36,7 +36,7 @@
 </template>
 
 <script>
-import { getCityDetail } from '@/api/city3d';
+import { getCityDetail, getStagingDetail } from '@/api/city3d';
 import store from '@/store';
 import { multipartUpload } from '@/utils/oss-upload';
 import PanelButton from './components/PanelButton.vue';
@@ -49,7 +49,7 @@ export default {
             progressRate: 0,
             loadingStatus: 0,
             languageSeted: false,
-            cityDetail: {}
+            uuid: this.$route.query.uuid
         };
     },
     computed: {
@@ -59,8 +59,9 @@ export default {
         isSetLang() {
             return this.$route.query.isSetLang;
         },
-        uuid() {
-            return this.$route.query.uuid;
+
+        cityDetail() {
+            return store.getters.cityDetail;
         }
     },
     created() {
@@ -68,21 +69,56 @@ export default {
             this.loadingStatus = 2;
             return;
         }
-        getCityDetail(this.uuid).then((res) => {
-            const { data } = res;
-            this.cityDetail = {
-                ...data,
-                authorName: this.$route.query.authorName,
-                authorEmail: this.$route.query.authorEmail,
-                authorPhone: this.$route.query.authorPhone,
-                mechanismName: this.$route.query.mechanismName
-            };
-            store.dispatch('citys/setCityDetail', { ...this.cityDetail });
-            if (this.cityDetail.modelText) {
-                const sceneDetail = JSON.parse(this.cityDetail.modelText);
-                store.dispatch('citys/initSceneConfig', sceneDetail.sceneConfig);
+        let setted = false;
+
+        // 获取暂存数据
+        const dataContent = localStorage.getItem(`sceneConfig_${this.uuid}`);
+
+        if (dataContent) {
+            try {
+                const sceneContent = JSON.parse(dataContent);
+                const { currentSceneId, config } = sceneContent;
+                store.dispatch('citys/setSceneConfig', config);
+                store.dispatch('citys/setCurrentSceneId', currentSceneId);
+                setted = true;
+            } catch (error) {
+                console.log(error);
+            }
+        }
+
+        const proArr = [getCityDetail(this.uuid)];
+        if (!setted) {
+            proArr.push(getStagingDetail());
+        }
+
+        Promise.all(proArr).then(([
+             cityRes, stagingRes
+        ]) => {
+            const { data } = cityRes;
+
+            store.dispatch('citys/setCityDetail', { ...data });
+
+            if (stagingRes) {
+                const { dataContent } = stagingRes.data;
+                if (dataContent) {
+                    const sceneContent = JSON.parse(dataContent);
+                    const { currentSceneId, config } = sceneContent;
+                    store.dispatch('citys/setSceneConfig', config);
+                    store.dispatch('citys/setCurrentSceneId', currentSceneId);
+                    setted = true;
+                }
+            }
+
+            if (data.modalText) {
+                const sceneDetail = JSON.parse(data.modelText);
+                if (!setted) {
+                    store.dispatch('citys/setSceneConfig', sceneDetail.sceneConfig);
+                    setted = true;
+                }
                 store.dispatch('citys/setLanguage', sceneDetail.language);
                 this.languageSeted = true;
+            }
+            if (setted) {
                 this.$router.replace({
                     name: 'citys3d',
                     query: {
@@ -133,7 +169,7 @@ export default {
                     console.log(error);
                 }
 
-                store.dispatch('citys/initSceneConfig', sceneConfig);
+                store.dispatch('citys/setSceneConfig', sceneConfig);
 
                 if (!this.languageSeted) {
                     return;

@@ -29,7 +29,6 @@ const state = {
     device: 'desktop',
     modalShow: false,
     uploadModalShow: false,
-    eventModalPosition: '',
     replaceSceneId: '',
     isPreview: false,
     cityDetail: {}
@@ -59,12 +58,9 @@ const mutations = {
             ...data
         };
     },
-    INIT_SCENE_CONFIG: (state, config) => {
-        state.sceneConfig = config;
-    },
 
-    SET_SCENE_CONFIG: (state, newSceneConfig) => {
-        state.sceneConfig = newSceneConfig;
+    SET_SCENE_CONFIG: (state, config) => {
+        state.sceneConfig = config;
     },
     UPDATE_CURRENT_EVENT_JUMP: (state, data) => {
         const currentSceneId = state.currentSceneId;
@@ -131,9 +127,7 @@ const mutations = {
     SET_CITY_DETAIL: (state, cityDetail) => {
         state.cityDetail = cityDetail;
     },
-    SET_EVENT_MODAL_POSITION: (state, eventModalPosition) => {
-        state.eventModalPosition = eventModalPosition;
-    },
+
     SET_LANGUAGE: (state, language) => {
         state.language = language;
     }
@@ -168,6 +162,7 @@ const actions = {
     },
     setNodeInEdit({ commit, state }, nodeId) {
         const currentScene = state.sceneConfig[state.currentSceneId];
+        if (currentScene.groundNode && nodeId == currentScene.groundNode) return; // 地板节点不可编辑
         const currentNodeInEdit = currentScene.currentNodeInEdit;
         if (nodeId == currentNodeInEdit) return;
         const currentEventList = {
@@ -220,8 +215,8 @@ const actions = {
     setUploadModalShow({ commit }, { replaceSceneId, show }) {
         commit('SET_UPLOAD_MODAL_SHOW', { replaceSceneId, show });
     },
-    initSceneConfig({ commit }, config) {
-        commit('INIT_SCENE_CONFIG', config);
+    setSceneConfig({ commit }, config) {
+        commit('SET_SCENE_CONFIG', config);
     },
 
     addSceneConfig({ commit, state }, { sceneId, config }) {
@@ -263,7 +258,16 @@ const actions = {
         commit('SET_GROUND_NODE', nodeName);
     },
 
-    setCurrentNodeList({ commit }, nodes) {
+    setCurrentNodeList({ commit, state }, nodes) {
+        const { currentSceneId, sceneConfig } = state;
+        const currentScene = sceneConfig[currentSceneId];
+        if (currentScene.groundNode) {
+            const hasGround = nodes.some(node => node.name === currentScene.groundNode);
+            if (!hasGround) {
+                commit('SET_GROUND_NODE', '');
+            }
+        }
+
         commit('SET_CURRENT_NODE_LIST', nodes);
     },
     updateCurrentHdrPic({ commit }, hdrPic) {
@@ -272,9 +276,7 @@ const actions = {
     setCityDetail({ commit }, detail) {
         commit('SET_CITY_DETAIL', detail);
     },
-    setEventModalPosition({ commit }, position) {
-        commit('SET_EVENT_MODAL_POSITION', position);
-    },
+
     setLanguage({ commit }, lang) {
         commit('SET_LANGUAGE', lang);
     }

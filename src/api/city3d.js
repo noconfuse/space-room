@@ -23,3 +23,21 @@ export function authorUpdate(uuid, data) {
         data
     });
 }
+
+export function stagingAdd(content) {
+    return request({
+        url: `/info/staging/add`,
+        method: 'post',
+        data: {
+            dataContent: content
+        }
+    });
+}
+
+export function getStagingDetail() {
+    return request({
+        url: `/info/staging/detailByDataId`,
+        method: 'get'
+
+    });
+}

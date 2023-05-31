@@ -34,7 +34,7 @@
                 </span>
             </span>
         </div>
-        <div ref="nodeContainer" class="panel-content">
+        <div id="nodeContainer" class="panel-content">
             <div
                 v-for="node in currentNodeList"
                 :id="node.name"
@@ -68,15 +68,15 @@
                     </span>
                     <span>
                         <svg-icon
-                            v-if="currentGroundNode !== node.name"
-                            icon-class="ground"
-                            class="icon-ground"
-                            @click="handleAddGroundNode(node.name, $event)"
-                        />
-                        <svg-icon
-                            v-else
+                            v-if="currentGroundNode==node.name"
                             icon-class="ground-gray"
                             class="icon-ground"
+                        />
+                        <svg-icon
+                            v-else-if="!currentGroundNode"
+                            icon-class="ground"
+                            class="icon-ground"
+                            @click.stop="handleAddGroundNode(node.name)"
                         />
                         <svg-icon
                             v-if="currentGroundNode == node.name"
@@ -183,10 +183,6 @@ export default {
     data() {
         return {
             isEditing: false,
-            eventModalPosition: {
-                y: 0,
-                x: 0
-            },
             nodesExpanded: []
         };
     },
@@ -210,42 +206,7 @@ export default {
         }
     },
     watch: {
-        currentNodeInEdit(nodeName) {
-            if (!nodeName) return;
-            this.$nextTick(() => {
-                if (nodeName.startsWith('point')) { // 热点，
-                    store.dispatch('citys/setEventModalPosition', {
-                        x: window.innerWidth / 2 - 200,
-                        y: 300
-                    });
 
-                    return;
-                }
-                const nodeMenu = this.$refs['nodeMenu'];
-                const nodeContainer = this.$refs['nodeContainer'];
-                const nodeInEditEle = nodeMenu.querySelector(`[id='${nodeName}']`);
-                if (nodeInEditEle) {
-                    // 判断点击节点是否在可视范围内
-                    const nodeMenuBox = nodeMenu.getBoundingClientRect();
-                    const nodeContainerBox = nodeContainer.getBoundingClientRect();
-                    const nodeInEditEleBox = nodeInEditEle.getBoundingClientRect();
-
-                    if (nodeInEditEleBox.y + nodeInEditEleBox.height < nodeContainerBox.y || nodeInEditEleBox.y > nodeContainerBox.y + nodeContainerBox.height) { // 超出
-                        // 滚动条定位
-                        nodeContainer.scrollTop += nodeInEditEleBox.y - nodeContainerBox.y - 300;
-                        store.dispatch('citys/setEventModalPosition', {
-                            x: nodeMenuBox.x + nodeMenuBox.width + 10,
-                            y: 300
-                        });
-                    } else {
-                        store.dispatch('citys/setEventModalPosition', {
-                            x: nodeMenuBox.x + nodeMenuBox.width + 10,
-                            y: nodeInEditEleBox.y
-                        });
-                    }
-                }
-            });
-        }
     },
     created() {
         this.currentSceneId = this.$route.query.uuid;
@@ -262,9 +223,10 @@ export default {
         handleEdit() {
             this.isEditing = true;
         },
-        handleAddGroundNode(nodeName, event) {
-            event.stopPropagation();
+        handleAddGroundNode(nodeName) {
             store.dispatch('citys/setGroundNode', nodeName);
+            store.dispatch('citys/setNodeInEdit', '');
+            store.dispatch('citys/setModalShow', false);
         },
         handleRemoveGroundNode() {
             store.dispatch('citys/setGroundNode', '');

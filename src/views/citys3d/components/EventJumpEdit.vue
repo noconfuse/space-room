@@ -83,7 +83,7 @@ export default {
                 });
             });
             const scenes = sceneConfigArr.filter(
-                (c) => c.type == 'child' && c.id !== currentSceneId
+                (c) => c.id !== currentSceneId
             );
             return scenes;
         },

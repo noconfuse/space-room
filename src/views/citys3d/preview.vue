@@ -12,28 +12,31 @@
             <div class="modal-content">提交审核后，您将无法继续编辑该场景</div>
             <div class="modal-footer">
                 <div class="btn-group">
-                    <span class="btn-cancel" @click="handleClickClose">取消</span>
-                    <PanelButton :has-icon="false" @click="handleSubmit">确认提交</PanelButton>
+                    <span class="btn-cancel" @click="handleClickClose"
+                        >取消</span
+                    >
+                    <PanelButton :has-icon="false" @click="handleSubmit"
+                        >确认提交</PanelButton
+                    >
                 </div>
             </div>
         </div>
 
         <div class="bottom">
-                <div class="backBtn" @click="goBack">
-                    <svg-icon icon-class="arrow-back" />
-                    <span>退出预览</span>
-                </div>
-                <div class="submitBtn" @click="confirmModalShow=true">
-                    <svg-icon icon-class="upload-w" />
-                    <span>提交审核</span>
-                </div>
-
+            <div class="backBtn" @click="goBack">
+                <svg-icon icon-class="arrow-back" />
+                <span>退出预览</span>
             </div>
+            <div class="submitBtn" @click="confirmModalShow = true">
+                <svg-icon icon-class="upload-w" />
+                <span>提交审核</span>
+            </div>
+        </div>
     </div>
 </template>
 <script>
 import store from '@/store';
-// import { getCityDetail } from '@/api/city3d';
+import { getCityDetail, getStagingDetail } from '@/api/city3d';
 import { authorUpdate } from '@/api/city3d';
 import { Message } from 'element-ui';
 import PanelButton from './components/PanelButton.vue';
@@ -61,24 +64,32 @@ export default {
             return this.$route.query.uuid;
         }
     },
-    beforeRouteEnter(to, from, next) {
-        if (!store.getters.cityDetail.uuid) {
-            next({
-                name: 'citysPrepare',
-                query: {
-                    uuid: to.query.uuid
-                }
+    created() {
+        if (JSON.stringify(this.sceneConfig) == '{}') {
+            getStagingDetail().then((res) => {
+                const { dataContent } = res.data;
+                const sceneConfig = JSON.parse(dataContent);
+                store.dispatch('citys/setSceneConfig', sceneConfig);
             });
-        } else {
-            next();
+        }
+        if (JSON.stringify(this.cityDetail) == '{}') {
+            getCityDetail(this.uuid).then((data) => {
+                let cityDetailStore = {};
+                try {
+                    cityDetailStore = JSON.parse(`cityDetail_${this.uuid}`);
+                } catch (error) {
+                    console.log(error);
+                }
+                const cityDetail = {
+                    ...data,
+                    ...cityDetailStore
+                };
+                store.dispatch('citys/setCityDetail', { ...cityDetail });
+            });
         }
     },
     mounted() {
         window.addEventListener('message', this.onMessage);
-        // getCityDetail(this.uuid).then(res => {
-        //     const { modelText } = res.data;
-        //     store.dispatch('citys/initSceneConfig', JSON.parse(modelText));
-        // });
     },
     destroyed() {
         window.removeEventListener('message', this.onMessage);
@@ -92,16 +103,21 @@ export default {
             if (eventType == 'ready') {
                 // 传入当前场景配置
                 this.iframeLoaded = true;
-                this.dispatchIframeEvent('him_preview', { ...this.sceneConfig });
+                this.dispatchIframeEvent('him_preview', {
+                    ...this.sceneConfig
+                });
                 this.dispatchIframeEvent('him_setLang', this.language);
             }
         },
         dispatchIframeEvent(action, data) {
             const iframe = document.getElementById('sceneIframe').contentWindow;
-            iframe.postMessage({
-                action,
-                data
-            }, this.iframeUrl);
+            iframe.postMessage(
+                {
+                    action,
+                    data
+                },
+                this.iframeUrl
+            );
         },
         async handleSubmit() {
             console.log(this.sceneConfig, 'sceneConfig');
@@ -130,7 +146,7 @@ export default {
     left: 0;
     border: 0;
 }
-.bottom{
+.bottom {
     width: 100%;
     position: fixed;
     display: flex;
@@ -138,7 +154,8 @@ export default {
     align-items: center;
     bottom: 0.5rem;
     pointer-events: none;
-    .backBtn,.submitBtn{
+    .backBtn,
+    .submitBtn {
         pointer-events: auto;
         color: #fff;
         font-size: 0.2rem;
@@ -149,60 +166,59 @@ export default {
         align-items: center;
         border-radius: 0.35rem;
         cursor: pointer;
-        svg{
+        svg {
             margin-right: 0.08rem;
         }
     }
-    .backBtn{
+    .backBtn {
         background: rgba($color: #000000, $alpha: 0.3);
         margin-right: 0.29rem;
     }
-    .submitBtn{
-        background: #4948FF;
+    .submitBtn {
+        background: #4948ff;
     }
 }
-.confirm-modal{
+.confirm-modal {
     width: 5.78rem;
     height: 2.35rem;
-    background: #3D3D3D;
+    background: #3d3d3d;
     border-radius: 0.15rem;
-    position:fixed;
-    left:50%;
-    top:50%;
-    transform: translate(-50%,-50%);
-    .icon-close{
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    .icon-close {
         position: absolute;
         top: 0.24rem;
         right: 0.24rem;
         cursor: pointer;
     }
-    .modal-title{
+    .modal-title {
         font-size: 0.2rem;
         color: #707070;
         text-align: center;
         margin-top: 0.4rem;
     }
-    .modal-content{
+    .modal-content {
         font-size: 0.22rem;
         margin-top: 0.2rem;
         text-align: center;
         color: #fff;
     }
-    .modal-footer{
+    .modal-footer {
         margin-top: 0.4rem;
-        .btn-group{
+        .btn-group {
             display: flex;
             justify-content: center;
             align-items: center;
             color: #fff;
             font-size: 0.16rem;
-            .btn-cancel{
+            .btn-cancel {
                 cursor: pointer;
                 margin-right: 0.35rem;
                 display: inline-block;
             }
         }
     }
-
 }
 </style>

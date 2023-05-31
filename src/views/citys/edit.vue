@@ -137,13 +137,15 @@ export default {
             this.$router.push({
                 name: 'citysPrepare',
                 query: {
-                    uuid: this.form.uuid,
-                    authorName: this.form.authorName,
-                    authorEmail: this.form.authorEmail,
-                    authorPhone: this.form.authorPhone,
-                    mechanismName: this.form.mechanismName
+                    uuid: this.form.uuid
                 }
             });
+            localStorage.setItem(`cityDetail_${this.form.uuid}`, JSON.stringify({
+                authorName: this.form.authorName,
+                authorEmail: this.form.authorEmail,
+                authorPhone: this.form.authorPhone,
+                mechanismName: this.form.mechanismName
+            }));
         },
         async logout() {
             await this.$store.dispatch('user/logout');

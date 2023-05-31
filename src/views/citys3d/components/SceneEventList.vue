@@ -19,7 +19,7 @@
                         :key="`eventList_${index}`"
                         :class="[
                             'event-item',
-                            currentNodeInEdit == event.nodeName ? 'active' : '',
+                            currentNodeInEdit == event.nodeName||currentMissTypeNode==event.nodeName ? 'active' : '',
                         ]"
                         @click="handleChooseEvent(event)"
                     >
@@ -29,7 +29,7 @@
                         </span>
                         <span>{{ event.name }}</span>
                         <span>{{ getEventType(event) }}</span>
-                        <div v-if="event.missTypes.length&&currentNodeInEdit == event.nodeName" class="panel-rebind">
+                        <div v-if="event.missTypes.length&&currentMissTypeNode == event.nodeName" class="panel-rebind">
                             <div class="title">节点缺失</div>
                             <el-select v-if="event.missTypes.includes(2)" placeholder="请选择跳转场景" class="p-select" :value="''" @change="handleToSceneSelect">
                                 <el-option v-for="item in allScene" :key="`scene_${item.id}`" :value="item.id" :label="item.name" />
@@ -54,7 +54,9 @@ export default {
         draggable
     },
     data() {
-        return {};
+        return {
+            currentMissTypeNode: ''
+        };
     },
     computed: {
         currentScene() {
@@ -108,6 +110,7 @@ export default {
         },
         allFlatNodeList() { // 扁平化之后nodeList
             const nodeList = [];
+            // TODO: 去掉已经绑定事件的node
             this.currentNodeList.forEach(node => {
                 nodeList.push(node);
                 node.children.forEach(childNode => {
@@ -136,10 +139,9 @@ export default {
             }
         },
         handleBindNodeSelect(nodeId) {
-            console.log(nodeId);
-            const missEvent = { ...this.currentScene.eventList[this.currentNodeInEdit] };
+            const missEvent = { ...this.currentScene.eventList[this.currentMissTypeNode] };
             const eventList = { ...this.currentScene.eventList };
-            delete eventList[this.currentNodeInEdit];
+            delete eventList[this.currentMissTypeNode];
             eventList[nodeId] = missEvent;
             store.dispatch('citys/updateSceneEvents', eventList);
         },
@@ -149,7 +151,13 @@ export default {
             store.dispatch('citys/updateSceneEvents', eventList);
         },
         handleChooseEvent(item) {
-            store.dispatch('citys/setNodeInEdit', item.nodeName);
+            if (item.missTypes.length) {
+                this.currentMissTypeNode = item.nodeName;
+                store.dispatch('citys/setNodeInEdit', '');
+            } else {
+                this.currentMissTypeNode = '';
+                store.dispatch('citys/setNodeInEdit', item.nodeName);
+            }
         }
     }
 };

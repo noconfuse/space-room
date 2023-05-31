@@ -1,65 +1,67 @@
 <template>
-    <div v-if="modalShow" class="event-modal">
-        <div class="modal-title">
-            <input
-                type="text"
-                class="input-title"
-                placeholder="输入该内容介绍的标题"
-                :value="currentModalData.title"
-                @input="handleTitleInput"
-            >
-        </div>
-        <div class="modal-content">
-            <span v-if="!currentModalData.text" class="edit-placehold">输入正文内容或拖拽图片、视频、音频上传</span>
-            <div ref="modal-content-edit" class="modal-content-edit" :contenteditable="true" @input="hanldeInput" @blur="handleBlur" v-html="currentModalData.text" />
-        </div>
-        <!-- <div class="upload-mask" v-if="showFileMak">
-            <span class="text">拖拽图片、视频、音频到此处上传</span>
-        </div>
-        <div class="add-file" v-if="showPlus">
-            <img @click="showFileSelector = true" src="@/assets/images/plus.png" alt="">
-            <ul v-if="showFileSelector">
-                <li @click="selectFileType('.jpg,.jpeg,.png')">插入图片</li>
-                <li @click="selectFileType('.mp4')">插入视频</li>
-                <li @click="selectFileType('.mp3')">插入音频</li>
-            </ul>
-        </div> -->
-
-        <div class="modal-footer">
-            <PanelButton @click="triggerChooseMedia">
-                <!-- <i class="el-icon-plus" /> -->
-                <span>添加媒体</span>
-                <input id="uploadMediaInput" type="file" accept=".jpg,.jpeg,.png,.mp4,.mp3" :limit="1" :multiple="false" @change="fileChange">
-                <!-- <UploadFile ref="cityCoverImage" :multiple="false" :limit="1" :file-list.sync="cityCoverImage" accept=".jpg,.jpeg,.png,.mp4,.mp3" style="position: absolute; left: 0; top: 0; opacity: 0; width: 100%; height: 100%" @update:fileList="updateFileList" /> -->
-            </PanelButton>
-            <div class="info">可上传图片、视频、音频文件</div>
-            <div class="tips">
-                <img src="@/assets/images/tips-icon.png" alt="">
-                <div class="tips-modal">
-                    <p>
-                        <span>支持 JPG\PNG 图片格式</span>
-                        <span>宽度不超过 900px</span>
-                        <span>单张图片体积不超过 1MB</span>
-                    </p>
-                    <p>
-                        <span>支持 MP4(H.264) 格式视频</span>
-                        <span>清晰度不小于 1080p</span>
-                        <span>视频体积不超过 100MB</span>
-                    </p>
-                    <p>
-                        <span>支持 MP3 格式音频</span>
-                        <span>码率 192 kbps   采样率 44.1kHz</span>
-                        <span>音频体积不超过 5MB</span>
-                    </p>
-                </div>
+    <div v-if="modalShow" class="mask">
+        <div class="event-modal">
+            <div class="modal-title">
+                <input
+                    type="text"
+                    class="input-title"
+                    placeholder="输入该内容介绍的标题"
+                    :value="currentModalData.title"
+                    @input="handleTitleInput"
+                >
             </div>
-            <div class="space" />
-            <PanelButton :has-icon="false
-            " @click="handleClickFinish">完成</PanelButton>
-            <!-- <div class="uploadBtn" @click="handleClickFinish">
-                <svg-icon icon-class="upload" />
-                <span>上传</span>
+            <div class="modal-content">
+                <span v-if="!currentModalData.text" class="edit-placehold">输入正文内容或拖拽图片、视频、音频上传</span>
+                <div ref="modal-content-edit" class="modal-content-edit" :contenteditable="true" @input="hanldeInput" @blur="handleBlur" v-html="currentModalData.text" />
+            </div>
+            <!-- <div class="upload-mask" v-if="showFileMak">
+                <span class="text">拖拽图片、视频、音频到此处上传</span>
+            </div>
+            <div class="add-file" v-if="showPlus">
+                <img @click="showFileSelector = true" src="@/assets/images/plus.png" alt="">
+                <ul v-if="showFileSelector">
+                    <li @click="selectFileType('.jpg,.jpeg,.png')">插入图片</li>
+                    <li @click="selectFileType('.mp4')">插入视频</li>
+                    <li @click="selectFileType('.mp3')">插入音频</li>
+                </ul>
             </div> -->
+
+            <div class="modal-footer">
+                <PanelButton @click="triggerChooseMedia">
+                    <!-- <i class="el-icon-plus" /> -->
+                    <span>添加媒体</span>
+                    <input id="uploadMediaInput" type="file" accept=".jpg,.jpeg,.png,.mp4,.mp3" :limit="1" :multiple="false" @change="fileChange">
+                    <!-- <UploadFile ref="cityCoverImage" :multiple="false" :limit="1" :file-list.sync="cityCoverImage" accept=".jpg,.jpeg,.png,.mp4,.mp3" style="position: absolute; left: 0; top: 0; opacity: 0; width: 100%; height: 100%" @update:fileList="updateFileList" /> -->
+                </PanelButton>
+                <div class="info">可上传图片、视频、音频文件</div>
+                <div class="tips">
+                    <img src="@/assets/images/tips-icon.png" alt="">
+                    <div class="tips-modal">
+                        <p>
+                            <span>支持 JPG\PNG 图片格式</span>
+                            <span>宽度不超过 900px</span>
+                            <span>单张图片体积不超过 1MB</span>
+                        </p>
+                        <p>
+                            <span>支持 MP4(H.264) 格式视频</span>
+                            <span>清晰度不小于 1080p</span>
+                            <span>视频体积不超过 100MB</span>
+                        </p>
+                        <p>
+                            <span>支持 MP3 格式音频</span>
+                            <span>码率 192 kbps   采样率 44.1kHz</span>
+                            <span>音频体积不超过 5MB</span>
+                        </p>
+                    </div>
+                </div>
+                <div class="space" />
+                <PanelButton :has-icon="false
+                " @click="handleClickFinish">完成</PanelButton>
+                <!-- <div class="uploadBtn" @click="handleClickFinish">
+                    <svg-icon icon-class="upload" />
+                    <span>上传</span>
+                </div> -->
+            </div>
         </div>
     </div>
 </template>
@@ -225,6 +227,12 @@ export default {
     visibility: hidden;
     height: 0;
     width:0
+}
+.mask{
+    position: fixed;
+    width: 100vw;
+    height: 100vw;
+
 }
 .event-modal {
     top: 50%;

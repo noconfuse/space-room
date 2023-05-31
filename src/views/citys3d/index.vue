@@ -21,9 +21,10 @@ import Toolbar from './components/Toolbar.vue';
 import UploadModal from './components/UploadModal.vue';
 import EventModal from './components/EventModal.vue';
 import BindEvent from './components/BindEvent.vue';
+import { throttle } from '@/utils';
 let loading;
 import store from '@/store';
-// import { getCityDetail } from '@/api/city3d';
+import { getCityDetail, getStagingDetail, stagingAdd } from '@/api/city3d';
 export default {
     name: 'Login',
     components: {
@@ -51,6 +52,9 @@ export default {
         },
         toolbarType() {
             return store.getters.toolbar.activeType;
+        },
+        currentSceneId() {
+            return store.getters.currentSceneId;
         }
     },
     watch: {
@@ -70,22 +74,70 @@ export default {
             } else {
                 this.dispatchIframeEvent('him_active_pick', false);
             }
+        },
+        sceneConfig: {
+            deep: true,
+            handler(config, oldValue) {
+                if (oldValue) {
+                    // 修改时保存
+                    this.saveStaging();
+                }
+            }
+        }
+    },
+
+    async created() {
+        if (JSON.stringify(this.sceneConfig) !== '{}') { // store中存在
+            return;
+        }
+        const sceneData = localStorage.getItem(`sceneConfig_${this.uuid}`); // 从localstorage中拿
+        let setted = false;
+        try {
+            const sceneContent = JSON.parse(sceneData);
+            const { currentSceneId, config } = sceneContent;
+            store.dispatch('citys/setSceneConfig', config);
+            store.dispatch('citys/setCurrentSceneId', currentSceneId);
+            setted = true;
+        } catch (error) {
+            console.log(error);
+        }
+
+        if (!setted) {
+            const res = await getStagingDetail(); // 从服务端暂存接口拿
+            const { dataContent } = res.data;
+            if (dataContent) {
+                const sceneContent = JSON.parse(dataContent);
+                const { currentSceneId, config } = sceneContent;
+                store.dispatch('citys/setSceneConfig', config);
+                store.dispatch('citys/setCurrentSceneId', currentSceneId);
+                setted = true;
+            }
+        }
+
+        if (!setted) {
+            getCityDetail(this.uuid).then((res) => { // 从正式接口拿，没有当前场景id
+                const { modelText } = res.data;
+                const sceneConfig = JSON.parse(modelText).sceneConfig;
+                store.dispatch('citys/setSceneConfig', sceneConfig);
+            });
         }
     },
 
     mounted() {
         window.addEventListener('message', this.onMessage);
-        // TODO : Mock
-        // getCityDetail(this.uuid).then(res => {
-        //     const { modelText } = res.data;
-
-        //     store.dispatch('citys/initSceneConfig', JSON.parse(modelText));
-        // });
     },
     destroyed() {
         window.removeEventListener('message', this.onMessage);
     },
     methods: {
+        saveStaging: throttle(function () {
+            const content = JSON.stringify({
+                config: this.sceneConfig,
+                currentSceneId: this.currentSceneId
+            });
+            localStorage.setItem(`sceneConfig_${this.uuid}`, content);
+            stagingAdd(content);
+        }, 300),
         onMessage(event) {
             const { eventType, data } = event.data;
             if (eventType == 'ready') {
@@ -103,16 +155,19 @@ export default {
             }
             if (eventType == 'onPickPoint') {
                 store.dispatch('citys/setToolbarType', '');
-                store.dispatch('citys/setNodeInEdit', 'point_' + JSON.stringify(data.point));
+                store.dispatch(
+                    'citys/setNodeInEdit',
+                    'point_' + JSON.stringify(data.point)
+                );
             }
             if (eventType == 'assetsLoading') {
                 if (!loading) {
                     loading = this.$loading({
-                       lock: true,
-                       text: 'Loading',
-                       spinner: 'el-icon-loading',
-                       background: 'rgba(0, 0, 0, 0.7)'
-                   });
+                        lock: true,
+                        text: 'Loading',
+                        spinner: 'el-icon-loading',
+                        background: 'rgba(0, 0, 0, 0.7)'
+                    });
                 }
                 if (data.loaded == data.total) {
                     loading.close();

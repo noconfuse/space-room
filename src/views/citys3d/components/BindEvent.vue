@@ -1,29 +1,45 @@
 <template>
-    <div v-if="eventModalPosition" ref="domRef" class="menu-panel event-bind" :style="{ top: domPosition.y + 'px',left:domPosition.x+'px' }">
+    <div
+        v-if="currentNodeInEdit && currentNodeList.length"
+        ref="domRef"
+        class="menu-panel event-bind"
+        :style="{ top: domPosition.y + 'px', left: domPosition.x + 'px',opacity:domPosition.x?'1':'0'}"
+    >
         <div class="panel-title">
             <span> 添加事件 </span>
-            <svg-icon icon-class="close" class="icon-close" @click="handleClickClose" />
+            <svg-icon
+                icon-class="close"
+                class="icon-close"
+                @click="handleClickClose"
+            />
         </div>
         <div class="event-o">
             <span class="event-label">名称</span>
-            <input type="text" placeholder="输入事件名称" :value="currentEvent.name" @input="handleInput">
+            <input
+                type="text"
+                placeholder="输入事件名称"
+                :value="currentEvent.name"
+                @input="handleInput"
+            >
         </div>
         <div class="event-c">
             <div class="event-label">选择事件类型</div>
             <div class="event-tabs">
-                <div v-for="option in tabOptions" :class="[
-                    'event-tabs-item',
-                    option.type == currentEvent.type ? 'active' : '',
-                ]" @click="handleSwitchTab(option)">
+                <div
+                    v-for="option in tabOptions"
+                    :class="[
+                        'event-tabs-item',
+                        option.type == currentEvent.type ? 'active' : '',
+                    ]"
+                    @click="handleSwitchTab(option)"
+                >
                     {{ option.name }}
                 </div>
             </div>
-
         </div>
         <div class="event-tabs-content">
             <component :is="currentComName" @close="handleClickClose" />
         </div>
-
     </div>
 </template>
 <script>
@@ -62,11 +78,11 @@ export default {
     },
 
     computed: {
-        eventModalPosition() {
-            return store.getters.eventModalPosition;
-        },
         currentEvent() {
             return store.getters.currentEvent;
+        },
+        currentNodeInEdit() {
+            return store.getters.currentNodeInEdit;
         },
 
         currentComName() {
@@ -82,28 +98,78 @@ export default {
                     comName = 'EventSeniorEdit';
             }
             return comName;
+        },
+        currentNodeList() {
+            return store.getters.currentNodeList;
         }
-
     },
     watch: {
-        eventModalPosition(position) {
-            if (!position) return;
-            const domPosition = { ...position };
+        currentNodeList(nodeList) {
             this.$nextTick(() => {
-                const selfHeight = this.$refs['domRef'].offsetHeight;
-                // 限制自己不超过窗口
-                if (position.y + selfHeight >= window.innerHeight) {
-                    domPosition.y = window.innerHeight - selfHeight;
-                }
-                this.domPosition = domPosition;
+                this.resetPosition();
+            });
+        },
+        currentNodeInEdit(nodeName) {
+            this.$nextTick(() => {
+                this.resetPosition();
             });
         }
     },
 
     methods: {
+        resetPosition() {
+            if (!this.currentNodeInEdit || !this.currentNodeList.length) {
+                return;
+            }
+            if (this.currentNodeInEdit.startsWith('point')) {
+                // 热点，
+                this.domPosition = {
+                    x: window.innerWidth / 2 - 200,
+                    y: 300
+                };
+
+                return;
+            }
+            const nodeContainer = document.getElementById('nodeContainer');
+            const nodeInEditEle = document.querySelector(
+                `[id='${this.currentNodeInEdit}']`
+            );
+
+            if (nodeInEditEle) {
+                // 判断点击节点是否在可视范围内
+                // const nodeMenuBox = nodeMenu.getBoundingClientRect();
+                const nodeContainerBox = nodeContainer.getBoundingClientRect();
+                const nodeInEditEleBox = nodeInEditEle.getBoundingClientRect();
+                const x = nodeContainerBox.x + nodeContainerBox.width + 10;
+                let y = 300;
+                if (
+                    nodeInEditEleBox.y + nodeInEditEleBox.height <
+                        nodeContainerBox.y ||
+                    nodeInEditEleBox.y >
+                        nodeContainerBox.y + nodeContainerBox.height
+                ) {
+                    // 超出
+                    // 滚动条定位
+                    nodeContainer.scrollTop +=
+                        nodeInEditEleBox.y - nodeContainerBox.y - 300;
+                } else {
+                    y = nodeInEditEleBox.y;
+                }
+
+                const selfHeight = this.$refs['domRef'].offsetHeight;
+                // 限制自己不超过窗口
+                if (y + selfHeight >= window.innerHeight) {
+                    y = window.innerHeight - selfHeight;
+                }
+
+                this.domPosition = {
+                    x: x,
+                    y: y
+                };
+            }
+        },
         handleClickClose() {
             store.dispatch('citys/setNodeInEdit', '');
-            store.dispatch('citys/setEventModalPosition', '');
             store.dispatch('citys/setModalShow', false);
         },
 
@@ -117,12 +183,10 @@ export default {
                 name: value
             });
         }
-
     }
 };
 </script>
 <style lang="scss" scoped>
-
 @import "~@/styles/variables.scss";
 
 .event-bind {
@@ -137,7 +201,7 @@ export default {
         justify-content: space-between;
         align-items: center;
 
-        >span {
+        > span {
             font-size: 0.2rem;
         }
 
@@ -205,5 +269,5 @@ export default {
     .event-tabs-content {
         padding: 0 0.14rem 0.25rem;
     }
-
-}</style>
+}
+</style>

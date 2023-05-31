@@ -25,11 +25,11 @@
                     <div class="devide-H" />
                     <div class="second-item">
                         <div class="menu-cate">子场景</div>
-                        <div v-for="scene in childScene" :class="`menu-item ${scene.id==currentScene.id?'active':''}`" @click.self="handleSwitchScene(scene)">
+                        <div v-for="scene in childScene" :class="`menu-item ${scene.id==currentScene.id?'active':''}`" @click="handleSwitchScene(scene)">
                             <span v-if="editSceneId!==scene.id" class="menu-text">
                                 {{ scene.name }}
                             </span>
-                            <input v-else type="text" class="editInput" :value="scene.name" @blur="editSceneId=''" @input="handleInput(scene,$event)">
+                            <input v-else type="text" class="editInput" :value="scene.name" @click.stop="()=>{}" @blur="editSceneId=''" @input="handleInput(scene,$event)">
                             <span class="icon-group">
                                 <span v-if="confirmDeleteSceneId==scene.id" class="confirm-delete-btn" @click.stop="handleConfirmDeleteScene(scene)">确认删除</span>
                                 <template v-else>
@@ -132,7 +132,7 @@ export default {
         handleRename(scene) {
             this.editSceneId = scene.id;
         },
-        handleInput(scene) {
+        handleInput(scene, event) {
             const targetValue = event.target.value;
             // TODO: 校验重复名称
             store.dispatch('citys/addSceneConfig', {
