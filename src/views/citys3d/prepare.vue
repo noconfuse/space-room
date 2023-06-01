@@ -109,7 +109,7 @@ export default {
                 }
             }
 
-            if (data.modalText) {
+            if (data.modelText) {
                 const sceneDetail = JSON.parse(data.modelText);
                 if (!setted) {
                     store.dispatch('citys/setSceneConfig', sceneDetail.sceneConfig);

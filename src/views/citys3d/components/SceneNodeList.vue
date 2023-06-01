@@ -208,10 +208,7 @@ export default {
     watch: {
 
     },
-    created() {
-        this.currentSceneId = this.$route.query.uuid;
-        store.dispatch('citys/setCurrentSceneId', this.currentSceneId);
-    },
+
     methods: {
         replaceSceneModel(scendId) {
             store.dispatch('citys/setUploadModalShow', {

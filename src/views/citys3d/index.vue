@@ -83,6 +83,9 @@ export default {
                     this.saveStaging();
                 }
             }
+        },
+        currentSceneId() {
+            this.saveStaging();
         }
     },
 

@@ -159,7 +159,6 @@ export default {
             const rangeStartOffset = range.startOffset;
             console.log(textNode);
             if (textNode.nodeType == 3) {
-                debugger;
                 // 文本节点在光标位置处插入媒体文件
                 textNode.insertData(rangeStartOffset, newConten);
                 // 光标移动到到原来的位置加上新内容的长度

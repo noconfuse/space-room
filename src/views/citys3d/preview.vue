@@ -65,28 +65,59 @@ export default {
         }
     },
     created() {
-        if (JSON.stringify(this.sceneConfig) == '{}') {
-            getStagingDetail().then((res) => {
-                const { dataContent } = res.data;
-                const sceneConfig = JSON.parse(dataContent);
-                store.dispatch('citys/setSceneConfig', sceneConfig);
-            });
+        if (JSON.stringify(this.sceneConfig) !== '{}') {
+            // store中存在
+            return;
         }
-        if (JSON.stringify(this.cityDetail) == '{}') {
-            getCityDetail(this.uuid).then((data) => {
-                let cityDetailStore = {};
-                try {
-                    cityDetailStore = JSON.parse(`cityDetail_${this.uuid}`);
-                } catch (error) {
-                    console.log(error);
+        let setted = false;
+        // 获取暂存数据
+        const dataContent = localStorage.getItem(`sceneConfig_${this.uuid}`);
+
+        if (dataContent) {
+            try {
+                const sceneContent = JSON.parse(dataContent);
+                const { currentSceneId, config } = sceneContent;
+                store.dispatch('citys/setSceneConfig', config);
+                store.dispatch('citys/setCurrentSceneId', currentSceneId);
+                setted = true;
+            } catch (error) {
+                console.log(error);
+            }
+        }
+
+        const proArr = [getCityDetail(this.uuid)];
+        if (!setted) {
+            proArr.push(getStagingDetail());
+        }
+
+        Promise.all(proArr).then(([cityRes, stagingRes]) => {
+            const { data } = cityRes;
+
+            store.dispatch('citys/setCityDetail', { ...data });
+
+            if (stagingRes) {
+                const { dataContent } = stagingRes.data;
+                if (dataContent) {
+                    const sceneContent = JSON.parse(dataContent);
+                    const { currentSceneId, config } = sceneContent;
+                    store.dispatch('citys/setSceneConfig', config);
+                    store.dispatch('citys/setCurrentSceneId', currentSceneId);
+                    setted = true;
                 }
-                const cityDetail = {
-                    ...data,
-                    ...cityDetailStore
-                };
-                store.dispatch('citys/setCityDetail', { ...cityDetail });
-            });
-        }
+            }
+
+            if (data.modelText) {
+                const sceneDetail = JSON.parse(data.modelText);
+                if (!setted) {
+                    store.dispatch(
+                        'citys/setSceneConfig',
+                        sceneDetail.sceneConfig
+                    );
+                    setted = true;
+                }
+                store.dispatch('citys/setLanguage', sceneDetail.language);
+            }
+        });
     },
     mounted() {
         window.addEventListener('message', this.onMessage);
@@ -121,8 +152,15 @@ export default {
         },
         async handleSubmit() {
             console.log(this.sceneConfig, 'sceneConfig');
+            let cityDetailStore = {};
+            try {
+                cityDetailStore = JSON.parse(`cityDetail_${this.uuid}`);
+            } catch (error) {
+                console.log(error);
+            }
             await authorUpdate(this.uuid, {
                 ...this.cityDetail,
+                ...cityDetailStore,
                 modelText: JSON.stringify({
                     language: this.language,
                     sceneConfig: this.sceneConfig
