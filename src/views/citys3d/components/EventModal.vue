@@ -157,7 +157,6 @@ export default {
             const textNode = range.startContainer;
             // 获取光标位置
             const rangeStartOffset = range.startOffset;
-            console.log(textNode);
             if (textNode.nodeType == 3) {
                 // 文本节点在光标位置处插入媒体文件
                 textNode.insertData(rangeStartOffset, newConten);
@@ -227,12 +226,7 @@ export default {
     height: 0;
     width:0
 }
-.mask{
-    position: fixed;
-    width: 100vw;
-    height: 100vw;
 
-}
 .event-modal {
     top: 50%;
     left: 50%;
@@ -400,6 +394,12 @@ export default {
 </style>
 
 <style lang="scss" scoped>
+.mask{
+    position: fixed;
+    width: 100vw;
+    height: 100vw;
+    z-index: 10;
+}
     ::v-deep .ql-toolbar {
         // display: none;
     }

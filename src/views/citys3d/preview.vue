@@ -46,7 +46,7 @@ export default {
         return {
             iframeLoaded: false,
             iframeUrl: process.env.VUE_APP_IFRAME_PREVIEW_URL,
-
+            cityDetailStore: {},
             confirmModalShow: false
         };
     },
@@ -76,7 +76,8 @@ export default {
         if (dataContent) {
             try {
                 const sceneContent = JSON.parse(dataContent);
-                const { currentSceneId, config } = sceneContent;
+                const { currentSceneId, config, cityDetailStore } = sceneContent;
+                this.cityDetailStore = cityDetailStore;
                 store.dispatch('citys/setSceneConfig', config);
                 store.dispatch('citys/setCurrentSceneId', currentSceneId);
                 setted = true;
@@ -99,7 +100,8 @@ export default {
                 const { dataContent } = stagingRes.data;
                 if (dataContent) {
                     const sceneContent = JSON.parse(dataContent);
-                    const { currentSceneId, config } = sceneContent;
+                    const { currentSceneId, config, cityDetailStore } = sceneContent;
+                    this.cityDetailStore = cityDetailStore;
                     store.dispatch('citys/setSceneConfig', config);
                     store.dispatch('citys/setCurrentSceneId', currentSceneId);
                     setted = true;
@@ -152,15 +154,10 @@ export default {
         },
         async handleSubmit() {
             console.log(this.sceneConfig, 'sceneConfig');
-            let cityDetailStore = {};
-            try {
-                cityDetailStore = JSON.parse(`cityDetail_${this.uuid}`);
-            } catch (error) {
-                console.log(error);
-            }
+
             await authorUpdate(this.uuid, {
                 ...this.cityDetail,
-                ...cityDetailStore,
+                ...this.cityDetailStore,
                 modelText: JSON.stringify({
                     language: this.language,
                     sceneConfig: this.sceneConfig

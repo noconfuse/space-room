@@ -61,7 +61,6 @@ export default {
         currentScene: {
             deep: true,
             handler(newValue) {
-                // TODO: 区分变化的字段
                 if (!newValue || !this.iframeLoaded) {
                     return;
                 }
@@ -99,7 +98,7 @@ export default {
             const sceneContent = JSON.parse(sceneData);
             const { currentSceneId, config } = sceneContent;
             store.dispatch('citys/setSceneConfig', config);
-            store.dispatch('citys/setCurrentSceneId', currentSceneId);
+            store.dispatch('citys/setCurrentSceneId', currentSceneId || this.$route.query.uuid);
             setted = true;
         } catch (error) {
             console.log(error);
@@ -112,7 +111,7 @@ export default {
                 const sceneContent = JSON.parse(dataContent);
                 const { currentSceneId, config } = sceneContent;
                 store.dispatch('citys/setSceneConfig', config);
-                store.dispatch('citys/setCurrentSceneId', currentSceneId);
+                store.dispatch('citys/setCurrentSceneId', currentSceneId || this.$route.query.uuid);
                 setted = true;
             }
         }
@@ -134,9 +133,16 @@ export default {
     },
     methods: {
         saveStaging: throttle(function () {
+            let cityDetailStore = {};
+            try {
+                cityDetailStore = JSON.parse(localStorage.getItem(`cityDetail_${this.uuid}`));
+            } catch (error) {
+                console.log(error);
+            }
             const content = JSON.stringify({
                 config: this.sceneConfig,
-                currentSceneId: this.currentSceneId
+                currentSceneId: this.currentSceneId,
+                cityDetailStore
             });
             localStorage.setItem(`sceneConfig_${this.uuid}`, content);
             stagingAdd(content);

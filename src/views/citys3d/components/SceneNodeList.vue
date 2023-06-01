@@ -215,7 +215,6 @@ export default {
                 replaceSceneId: scendId,
                 show: true
             });
-            // store.dispatch('citys/updateCurrentScene',{})
         },
         handleEdit() {
             this.isEditing = true;
