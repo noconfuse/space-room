@@ -94,14 +94,16 @@ export default {
         }
         const sceneData = localStorage.getItem(`sceneConfig_${this.uuid}`); // 从localstorage中拿
         let setted = false;
-        try {
-            const sceneContent = JSON.parse(sceneData);
-            const { currentSceneId, config } = sceneContent;
-            store.dispatch('citys/setSceneConfig', config);
-            store.dispatch('citys/setCurrentSceneId', currentSceneId || this.$route.query.uuid);
-            setted = true;
-        } catch (error) {
-            console.log(error);
+        if (sceneData) {
+            try {
+                const sceneContent = JSON.parse(sceneData);
+                const { currentSceneId, config } = sceneContent;
+                store.dispatch('citys/setSceneConfig', config);
+                store.dispatch('citys/setCurrentSceneId', currentSceneId || this.$route.query.uuid);
+                setted = true;
+            } catch (error) {
+                console.log(error);
+            }
         }
 
         if (!setted) {

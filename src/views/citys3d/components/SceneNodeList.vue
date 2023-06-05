@@ -61,7 +61,7 @@
                                 ? 'arrow-d'
                                 : 'arrow-r'
                         "
-                        @click="handleClickExpand(node.name, $event)"
+                        @click.stop="handleClickExpand(node.name)"
                     />
                     <span class="menu-text">
                         {{ node.name }}
@@ -206,7 +206,24 @@ export default {
         }
     },
     watch: {
-
+        currentNodeInEdit(nodeName) {
+            let expandNode = '';
+            if (nodeName) {
+                this.currentNodeList.forEach(parentNode => {
+                    if (parentNode.children && parentNode.children.length) {
+                        const match = parentNode.children.some(childNode => {
+                            return childNode.name === nodeName;
+                        });
+                        if (match) {
+                            expandNode = parentNode.name;
+                        }
+                    }
+                });
+            }
+            if (!this.nodesExpanded.includes(expandNode)) {
+                this.nodesExpanded.push(expandNode);
+            }
+        }
     },
 
     methods: {
@@ -235,8 +252,7 @@ export default {
             event.stopPropagation();
             store.dispatch('citys/addHideNode', nodeName);
         },
-        handleClickExpand(node, event) {
-            event.stopPropagation();
+        handleClickExpand(node) {
             const nodesExpanded = [...this.nodesExpanded];
             const index = nodesExpanded.indexOf(node);
             if (index > -1) {
