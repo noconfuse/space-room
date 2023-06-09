@@ -54,6 +54,9 @@ export default {
         sceneConfig() {
             return store.getters.sceneConfig;
         },
+        currentSceneId() {
+            return store.getters.currentSceneId;
+        },
         cityDetail() {
             return store.getters.cityDetail;
         },
@@ -137,7 +140,8 @@ export default {
                 // 传入当前场景配置
                 this.iframeLoaded = true;
                 this.dispatchIframeEvent('him_preview', {
-                    ...this.sceneConfig
+                    config: this.sceneConfig,
+                    currentSceneId: this.currentSceneId
                 });
                 this.dispatchIframeEvent('him_setLang', this.language);
             }
