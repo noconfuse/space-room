@@ -192,6 +192,9 @@ export default {
             const currentSceneId = store.getters.currentSceneId;
             return config[currentSceneId] || {};
         },
+        sceneConfig() {
+            return store.getters.sceneConfig;
+        },
         currentHideNodes() {
             return this.currentScene.hideNodes || [];
         },
@@ -272,6 +275,15 @@ export default {
             store.dispatch('citys/deleteSceneConfig', this.currentSceneId);
         },
         handleClickPreview() {
+            // 校验当前场景、设置相机初始位置
+            const scenes = Object.values(this.sceneConfig);
+            const emptyCameraScene = scenes.find(scene => {
+                return !scene.cameraPosition;
+            });
+            if (emptyCameraScene) {
+                store.dispatch('citys/setToast', `"${emptyCameraScene.name}"场景未设置初始相机`);
+                return;
+            }
             this.$router.push({ name: 'citysPreview', query: {
                 uuid: this.$route.query.uuid
             } });

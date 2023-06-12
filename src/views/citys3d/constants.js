@@ -11,5 +11,6 @@ export const DEFAULT_SCENE_CONFIG = {
     groundNode: '',
     currentNodeInEdit: '',
     hdrPic: '',
-    name: ''
+    name: '',
+    cameraPosition: null
 };

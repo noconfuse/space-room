@@ -33,7 +33,8 @@ const getters = {
     currentNodeList: state => state.citys.currentNodeList,
     isPreview: state => state.citys.isPreview,
     cityDetail: state => state.citys.cityDetail,
-    language: state => state.citys.language
+    language: state => state.citys.language,
+    toastConfig: state => state.citys.toastConfig
 };
 
 export default getters;

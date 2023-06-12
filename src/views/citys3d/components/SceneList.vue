@@ -111,6 +111,7 @@ export default {
     },
     methods: {
         expandSubMenu() {
+            store.dispatch('citys/setNodeInEdit', '');
             this.menuIsOpen = true;
         },
         handleDeleteScene(scene) {

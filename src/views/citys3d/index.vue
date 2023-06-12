@@ -4,12 +4,15 @@
         <template>
             <SideBarL />
             <SideBarR />
-            <Toolbar />
+            <Toolbar ref="toolbar" />
             <UploadModal />
             <EventModal />
             <BindEvent />
         </template>
-
+        <div v-if="toastConfig.show" class="toolbarToast">
+            <p class="title">操作提示</p>
+            <p>{{ toastConfig.text }}</p>
+        </div>
         <el-button type="primary" @click="$router.back()">返回</el-button>
     </div>
 </template>
@@ -40,6 +43,7 @@ export default {
             iframeLoaded: false,
             iframeUrl: process.env.VUE_APP_IFRAME_EDIT_URL,
             uuid: this.$route.query.uuid
+
         };
     },
 
@@ -55,6 +59,9 @@ export default {
         },
         currentSceneId() {
             return store.getters.currentSceneId;
+        },
+        toastConfig() {
+            return store.getters.toastConfig;
         }
     },
     watch: {
@@ -69,9 +76,11 @@ export default {
         },
         toolbarType(value) {
             if (value == 'point') {
-                this.dispatchIframeEvent('him_active_pick', true);
+                this.dispatchIframeEvent('him_active_pick_type', 1);
+            } else if (value == 'cameraSet') {
+                this.dispatchIframeEvent('him_active_pick_type', 2);
             } else {
-                this.dispatchIframeEvent('him_active_pick', false);
+                this.dispatchIframeEvent('him_active_pick_type', '');
             }
         },
         sceneConfig: {
@@ -171,6 +180,14 @@ export default {
                     'point_' + JSON.stringify(data.point)
                 );
             }
+            if (eventType == 'onPickCamera') {
+                if (data.nodeName !== this.currentScene.groundNode) {
+                    store.dispatch('citys/setToast', '仅可为地面添加初始视角，请重新选择');
+                } else {
+                    store.dispatch('citys/setToolbarType', '');
+                    store.dispatch('citys/setCameraPosition', data.point);
+                }
+            }
             if (eventType == 'assetsLoading') {
                 if (!loading) {
                     loading = this.$loading({
@@ -220,5 +237,22 @@ export default {
     cursor: pointer;
     color: #ff0000;
     font-size: 0.16rem;
+}
+.toolbarToast{
+    position: fixed;
+    width: 3.3rem;
+    padding: 0.25rem;
+    background: #3D3D3D;
+    border-radius: 0.05rem 0.05rem 0.05rem 0.05rem;
+    font-size: 0.16rem;
+    color: #C4C4C4;
+    text-align: center;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%,-50%);
+    .title{
+        font-weight: 500;
+    }
+
 }
 </style>

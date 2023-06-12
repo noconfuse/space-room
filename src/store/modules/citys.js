@@ -1,6 +1,12 @@
+let timer = null;
+
 const state = {
     toolbar: {
         activeType: ''
+    },
+    toastConfig: {
+        show: false,
+        text: ''
     },
     currentSceneId: '',
     sceneConfig: {
@@ -130,6 +136,18 @@ const mutations = {
 
     SET_LANGUAGE: (state, language) => {
         state.language = language;
+    },
+    SET_CAMERA_POSITION: (state, cameraPosition) => {
+        const currentScene = state.sceneConfig[state.currentSceneId];
+        currentScene.cameraPosition = cameraPosition;
+    },
+    SET_TOAST: (state, toastText) => {
+        state.toastConfig.text = toastText;
+        if (toastText) {
+            state.toastConfig.show = true;
+        } else {
+            state.toastConfig.show = false;
+        }
     }
 };
 
@@ -279,6 +297,19 @@ const actions = {
 
     setLanguage({ commit }, lang) {
         commit('SET_LANGUAGE', lang);
+    },
+    setCameraPosition({ commit }, position) {
+        commit('SET_CAMERA_POSITION', position);
+    },
+    setToast({ commit }, text) {
+        commit('SET_TOAST', text);
+        if (timer) {
+            clearTimeout(timer);
+            timer = null;
+        }
+        timer = setTimeout(() => {
+            commit('SET_TOAST', '');
+        }, 3000);
     }
 };
 
