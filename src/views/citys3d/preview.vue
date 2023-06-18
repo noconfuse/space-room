@@ -73,26 +73,8 @@ export default {
             return;
         }
         let setted = false;
-        // 获取暂存数据
-        const dataContent = localStorage.getItem(`sceneConfig_${this.uuid}`);
 
-        if (dataContent) {
-            try {
-                const sceneContent = JSON.parse(dataContent);
-                const { currentSceneId, config, cityDetailStore } = sceneContent;
-                this.cityDetailStore = cityDetailStore;
-                store.dispatch('citys/setSceneConfig', config);
-                store.dispatch('citys/setCurrentSceneId', currentSceneId);
-                setted = true;
-            } catch (error) {
-                console.log(error);
-            }
-        }
-
-        const proArr = [getCityDetail(this.uuid)];
-        if (!setted) {
-            proArr.push(getStagingDetail());
-        }
+        const proArr = [getCityDetail(this.uuid), getStagingDetail()];
 
         Promise.all(proArr).then(([cityRes, stagingRes]) => {
             const { data } = cityRes;

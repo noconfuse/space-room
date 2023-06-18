@@ -101,30 +101,16 @@ export default {
         if (JSON.stringify(this.sceneConfig) !== '{}') { // store中存在
             return;
         }
-        const sceneData = localStorage.getItem(`sceneConfig_${this.uuid}`); // 从localstorage中拿
         let setted = false;
-        if (sceneData) {
-            try {
-                const sceneContent = JSON.parse(sceneData);
-                const { currentSceneId, config } = sceneContent;
-                store.dispatch('citys/setSceneConfig', config);
-                store.dispatch('citys/setCurrentSceneId', currentSceneId || this.$route.query.uuid);
-                setted = true;
-            } catch (error) {
-                console.log(error);
-            }
-        }
 
-        if (!setted) {
-            const res = await getStagingDetail(); // 从服务端暂存接口拿
-            const { dataContent } = res.data;
-            if (dataContent) {
-                const sceneContent = JSON.parse(dataContent);
-                const { currentSceneId, config } = sceneContent;
-                store.dispatch('citys/setSceneConfig', config);
-                store.dispatch('citys/setCurrentSceneId', currentSceneId || this.$route.query.uuid);
-                setted = true;
-            }
+        const res = await getStagingDetail(); // 从服务端暂存接口拿
+        const { dataContent } = res.data;
+        if (dataContent) {
+            const sceneContent = JSON.parse(dataContent);
+            const { currentSceneId, config } = sceneContent;
+            store.dispatch('citys/setSceneConfig', config);
+            store.dispatch('citys/setCurrentSceneId', currentSceneId || this.$route.query.uuid);
+            setted = true;
         }
 
         if (!setted) {
@@ -155,7 +141,6 @@ export default {
                 currentSceneId: this.currentSceneId,
                 cityDetailStore
             });
-            localStorage.setItem(`sceneConfig_${this.uuid}`, content);
             stagingAdd(content);
         }, 300),
         onMessage(event) {

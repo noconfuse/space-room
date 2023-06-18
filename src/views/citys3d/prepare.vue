@@ -19,7 +19,7 @@
                 <PanelButton class="upload-btn">点击选择文件</PanelButton>
             </el-upload>
         </div>
-        <div v-else-if="!languageSeted" class="language-block">
+        <div v-else-if="setLanguage" class="language-block">
             <SetLanguage @next="handleNext" />
         </div>
         <div v-else class="prgress">
@@ -48,49 +48,32 @@ export default {
         return {
             progressRate: 0,
             loadingStatus: 0,
-            languageSeted: false,
-            uuid: this.$route.query.uuid
+            setLanguage: false
         };
     },
     computed: {
         lang() {
             return store.getters.language;
         },
-        isSetLang() {
-            return this.$route.query.isSetLang;
-        },
-
         cityDetail() {
             return store.getters.cityDetail;
         }
     },
     created() {
-        if (this.isSetLang) {
+        if (this.$route.query.isSetLang) {
             this.loadingStatus = 2;
+            this.setLanguage = true;
+        }
+    },
+    beforeRouteEnter(to, from, next) {
+        const uuid = to.query.uuid;
+        if (to.query.isSetLang) {
+            next();
             return;
         }
+
+        const proArr = [getCityDetail(uuid), getStagingDetail()];
         let setted = false;
-
-        // 获取暂存数据
-        const dataContent = localStorage.getItem(`sceneConfig_${this.uuid}`);
-
-        if (dataContent) {
-            try {
-                const sceneContent = JSON.parse(dataContent);
-                const { currentSceneId, config } = sceneContent;
-                store.dispatch('citys/setSceneConfig', config);
-                store.dispatch('citys/setCurrentSceneId', currentSceneId);
-                setted = true;
-            } catch (error) {
-                console.log(error);
-            }
-        }
-
-        const proArr = [getCityDetail(this.uuid)];
-        if (!setted) {
-            proArr.push(getStagingDetail());
-        }
-
         Promise.all(proArr).then(([
              cityRes, stagingRes
         ]) => {
@@ -116,24 +99,25 @@ export default {
                     setted = true;
                 }
                 store.dispatch('citys/setLanguage', sceneDetail.language);
-                this.languageSeted = true;
             }
             if (setted) {
-                this.$router.replace({
+                next({
                     name: 'citys3d',
                     query: {
-                        uuid: this.uuid
+                        uuid: uuid
                     }
                 });
+            } else {
+                next();
             }
         });
     },
+
     methods: {
         handleNext() {
-            this.languageSeted = true;
             if (this.loadingStatus == 2) {
                 this.loadingStatus = 0;
-                this.languageSeted = false;
+                this.setLanguage = false;
                 this.$router.push({
                     name: 'citys3d',
                     query: {
@@ -171,7 +155,7 @@ export default {
 
                 store.dispatch('citys/setSceneConfig', sceneConfig);
 
-                if (!this.languageSeted) {
+                if (!this.lang) {
                     return;
                 }
                 this.$router.push({
