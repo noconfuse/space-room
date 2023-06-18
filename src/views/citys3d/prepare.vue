@@ -48,7 +48,8 @@ export default {
         return {
             progressRate: 0,
             loadingStatus: 0,
-            setLanguage: false
+            setLanguage: false,
+            uuid: this.$route.query.uuid
         };
     },
     computed: {
