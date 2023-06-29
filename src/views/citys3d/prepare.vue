@@ -86,9 +86,10 @@ export default {
                 const { dataContent } = stagingRes.data;
                 if (dataContent) {
                     const sceneContent = JSON.parse(dataContent);
-                    const { currentSceneId, config } = sceneContent;
+                    const { currentSceneId, config, language } = sceneContent;
                     store.dispatch('citys/setSceneConfig', config);
                     store.dispatch('citys/setCurrentSceneId', currentSceneId);
+                    store.dispatch('citys/setLanguage', language);
                     setted = true;
                 }
             }
@@ -157,6 +158,7 @@ export default {
                 store.dispatch('citys/setSceneConfig', sceneConfig);
 
                 if (!this.lang) {
+                    this.setLanguage = true;
                     return;
                 }
                 this.$router.push({

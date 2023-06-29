@@ -36,10 +36,19 @@ export default {
             languageSelected: {}
         };
     },
+    computed: {
+        lang() {
+            return store.getters.language;
+        }
+    },
     mounted() {
         queryLanguageList(1, 100).then((res) => {
             const { data } = res;
             this.languageList = data;
+            if (this.lang) {
+            const langObj = this.languageList.find(l => l.languageCode == this.lang);
+            this.languageSelected = langObj;
+        }
         });
     },
     methods: {

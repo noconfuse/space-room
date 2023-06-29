@@ -61,6 +61,9 @@ export default {
         },
         toastConfig() {
             return store.getters.toastConfig;
+        },
+        language() {
+            return store.getters.language;
         }
 
     },
@@ -94,6 +97,9 @@ export default {
         },
         currentSceneId() {
             this.saveStaging();
+        },
+        language() {
+            this.saveStaging();
         }
     },
 
@@ -107,9 +113,10 @@ export default {
         const { dataContent } = res.data;
         if (dataContent) {
             const sceneContent = JSON.parse(dataContent);
-            const { currentSceneId, config } = sceneContent;
+            const { currentSceneId, config, language } = sceneContent;
             store.dispatch('citys/setSceneConfig', config);
             store.dispatch('citys/setCurrentSceneId', currentSceneId || this.$route.query.uuid);
+            store.dispatch('citys/setLanguage', language);
             setted = true;
         }
 
@@ -139,7 +146,8 @@ export default {
             const content = JSON.stringify({
                 config: this.sceneConfig,
                 currentSceneId: this.currentSceneId,
-                cityDetailStore
+                cityDetailStore,
+                language: this.language
             });
             stagingAdd(content);
         }, 300),

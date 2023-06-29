@@ -85,10 +85,11 @@ export default {
                 const { dataContent } = stagingRes.data;
                 if (dataContent) {
                     const sceneContent = JSON.parse(dataContent);
-                    const { currentSceneId, config, cityDetailStore } = sceneContent;
+                    const { currentSceneId, config, cityDetailStore, language } = sceneContent;
                     this.cityDetailStore = cityDetailStore;
                     store.dispatch('citys/setSceneConfig', config);
                     store.dispatch('citys/setCurrentSceneId', currentSceneId);
+                    store.dispatch('citys/setLanguage', language);
                     setted = true;
                 }
             }
@@ -139,8 +140,6 @@ export default {
             );
         },
         async handleSubmit() {
-            console.log(this.sceneConfig, 'sceneConfig');
-
             await authorUpdate(this.uuid, {
                 ...this.cityDetail,
                 ...this.cityDetailStore,

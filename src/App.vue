@@ -19,6 +19,8 @@ export default {
             this.addTags();
         },
         lang(code) {
+            if (!code || code == 'zh') return;
+
             const message = this.$i18n.messages['zh'];
             const messageArr = [];
             this.recusiveMessage(message, messageArr);
@@ -27,7 +29,6 @@ export default {
                 const newMessage = JSON.parse(JSON.stringify(message));
                 this.replaceMessageVal(newMessage, result.map(r => r.dst));
                 this.$i18n.setLocaleMessage(code, newMessage);
-                console.log(newMessage, 'newMessage');
                 this.$i18n.locale = code;
             });
         }
