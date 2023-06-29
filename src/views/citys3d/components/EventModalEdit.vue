@@ -2,51 +2,45 @@
     <div class="content-one">
         <template v-if="canEdit">
             <div class="box-wrapper">
-            <div v-if="currentData.text" class="modal-content">
-                <p>{{ currentData.title }}</p>
-                <div class="btn-group">
-                    <template v-if="!showConfirmDelete">
-                        <span class="delete-btn" @click="handleClickDelete"
-                            >删除</span
-                        >
-                        <PanelButton :has-icon="false" @click="handleClickEdit">编辑</PanelButton>
-                    </template>
-                    <template v-else>
-                        <span
-                            class="confirm-delete-btn"
-                            @click="handleClickConfirmDelete"
-                            >确认删除</span
-                        >
-                    </template>
+                <div v-if="currentData.text" class="modal-content">
+                    <p>{{ currentData.title }}</p>
+                    <div class="btn-group">
+                        <template v-if="!showConfirmDelete">
+                            <span class="delete-btn" @click="handleClickDelete">{{ $t('btn.delete') }}</span>
+                            <PanelButton :has-icon="false" @click="handleClickEdit">{{ $t('btn.edit') }}</PanelButton>
+                        </template>
+                        <template v-else>
+                            <span class="confirm-delete-btn" @click="handleClickConfirmDelete">{{ $t('btn.confirmDelete')
+                            }}</span>
+                        </template>
+                    </div>
                 </div>
+                <DashBox v-else-if="modalShow">
+                    <div class="tips-text">{{ $t('eventModalEdit.tipText1') }}</div>
+                </DashBox>
+                <PanelButton v-else @click="handleClickModalShow">{{ $t('eventModalEdit.tipText2') }}</PanelButton>
             </div>
-            <DashBox v-else-if="modalShow">
-                <div class="tips-text">请在右侧编辑框内上传文字和素材</div>
-            </DashBox>
-            <PanelButton v-else @click="handleClickModalShow"
-                >创建并编辑内容</PanelButton
-            >
-        </div>
-        <p class="content-tips">
-            <span> 内容格式规范 </span>
-            <span class="icon-wrapper">
-                <svg-icon icon-class="tips" />
-                <div class="tips-text">
-                    支持 JPG\PNG 图片格式
-                    <br>
-                    宽度不超过 900px <br>单张图片体积不超过 1MB
-                    <br>
-                    <br>支持 MP4(H.264) 格式视频 <br>清晰度不小于 1080p
-                    <br>视频体积不超过 100MB
-                    <br>
-                    <br>支持 MP3 格式音频 <br>码率 192 kbps <br>采样率
-                    44.1kHz <br>音频体积不超过 5MB
-                </div>
-            </span>
-        </p>
+            <p class="content-tips">
+                <span> {{ $t('eventModalEdit.tipText3') }} </span>
+                <span class="icon-wrapper">
+                    <svg-icon icon-class="tips" />
+                    <div class="tips-text">
+                        {{ $t('eventModalEdit.tipText4') }}
+                        <br>
+                        {{ $t('eventModalEdit.tipText5') }}
+                        <br> {{ $t('eventModalEdit.tipText6') }}
+                        <br>
+                        <br>{{ $t('eventModalEdit.tipText7') }} <br>{{ $t('eventModalEdit.tipText8') }}
+                        <br>{{ $t('eventModalEdit.tipText9') }}
+                        <br>
+                        <br>{{ $t('eventModalEdit.tipText10') }} <br>{{ $t('eventModalEdit.tipText11') }} <br>{{
+                            $t('eventModalEdit.tipText12') }}<br>{{ $t('eventModalEdit.tipText13') }}
+                    </div>
+                </span>
+            </p>
         </template>
         <template v-else>
-            <div class="disable-edit">该节点已添加其他事件</div>
+            <div class="disable-edit">{{ $t('eventModalEdit.tipText14') }}</div>
         </template>
     </div>
 </template>
@@ -103,6 +97,7 @@ export default {
 
 .content-one {
     position: relative;
+
     .box-wrapper {
         height: 1.04rem;
         margin-top: 0.15rem;
@@ -112,6 +107,7 @@ export default {
 
         .tips-text {
             color: $tipText;
+            text-align: center;;
         }
 
         .modal-content {
@@ -137,6 +133,7 @@ export default {
                     cursor: pointer;
                     color: #c4c4c4;
                 }
+
                 .confirm-delete-btn {
                     cursor: pointer;
                     color: #ff0000;
@@ -175,7 +172,7 @@ export default {
         }
     }
 
-    .disable-edit{
+    .disable-edit {
         color: #707070;
         font-size: 0.2rem;
         padding: 0.5rem 0;

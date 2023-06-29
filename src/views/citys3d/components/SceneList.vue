@@ -2,13 +2,13 @@
     <div>
         <div v-if="menuIsOpen" class="mask" @click="collposeSubMenu" />
         <div class="menu menu-panel" @click="expandSubMenu">
-            <span class="menu-name">场景名称</span>
+            <span class="menu-name">{{ $t('sceneList.menuName') }}</span>
             <span class="menu-value">{{ currentScene.name }}</span>
             <svg-icon :icon-class="menuIsOpen ? 'arrow-r' : 'arrow-d'" />
             <transition name="fade-transform" mode="out-in">
                 <div v-show="menuIsOpen" class="menu-panel subMenu">
                     <div class="first-item">
-                        <div class="menu-cate">主场景</div>
+                        <div class="menu-cate">{{ $t('sceneList.menuCate[0]') }}</div>
                         <div :class="`menu-item ${mainScene.id==currentScene.id?'active':''}`" @click="handleSwitchScene(mainScene)">
                             <span>{{ mainScene.name }}</span>
                             <span class="icon-group">
@@ -17,39 +17,39 @@
                                         icon-class="replace"
                                         class="icon-replace"
                                     />
-                                    <span>替换</span>
+                                    <span>{{ $t('btn.replace') }}</span>
                                 </span>
                             </span>
                         </div>
                     </div>
                     <div class="devide-H" />
                     <div class="second-item">
-                        <div class="menu-cate">子场景</div>
+                        <div class="menu-cate">{{ $t('sceneList.menuCate[1]') }}</div>
                         <div v-for="scene in childScene" :class="`menu-item ${scene.id==currentScene.id?'active':''}`" @click="handleSwitchScene(scene)">
                             <span v-if="editSceneId!==scene.id" class="menu-text">
                                 {{ scene.name }}
                             </span>
                             <input v-else type="text" class="editInput" :value="scene.name" @click.stop="()=>{}" @blur="editSceneId=''" @input="handleInput(scene,$event)">
                             <span class="icon-group">
-                                <span v-if="confirmDeleteSceneId==scene.id" class="confirm-delete-btn" @click.stop="handleConfirmDeleteScene(scene)">确认删除</span>
+                                <span v-if="confirmDeleteSceneId==scene.id" class="confirm-delete-btn" @click.stop="handleConfirmDeleteScene(scene)">{{ $t('btn.confirmDelete') }}</span>
                                 <template v-else>
                                     <span class="icon-wrapper" @click.stop="handleRename(scene)">
                                         <svg-icon icon-class="edit" />
-                                        <span>重命名</span>
+                                        <span>{{ $t('btn.rename') }}</span>
                                     </span>
                                     <span class="icon-wrapper" @click.stop="handleReplaceScene(scene)">
                                         <svg-icon
                                             icon-class="replace"
                                             class="icon-replace"
                                         />
-                                        <span>替换</span>
+                                        <span>{{ $t('btn.replace') }}</span>
                                     </span>
                                     <span
                                         class="icon-wrapper"
                                         @click.stop="handleDeleteScene(scene)"
                                     >
                                         <svg-icon icon-class="delete" />
-                                        <span>删除</span>
+                                        <span>{{ $t('btn.delete') }}</span>
                                     </span>
 
                                 </template>
@@ -67,7 +67,7 @@
                     </div>
                     <div class="third-item">
                         <PanelButton @click="handleAddScene"
-                            >新场景</PanelButton
+                            >{{ $t('btn.addScene') }}</PanelButton
                         >
                     </div>
                 </div>

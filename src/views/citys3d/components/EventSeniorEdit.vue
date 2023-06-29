@@ -8,7 +8,7 @@
                     class="question-cate disable"
                 >
                     <span>{{ category.name }}</span>
-                    <span>每个节点仅支持一个事件</span>
+                    <span>{{ $t('eventSenior.tipText1') }}</span>
                 </div>
                 <div v-else class="question-cate">
                     <span>{{ category.name }}</span>
@@ -20,39 +20,39 @@
                             v-if="confirmDeleteType == category.type"
                             class="confirm-delete-btn"
                             @click="confirmDelete(category.type)"
-                            >确认删除</span
+                            >{{ $t('btn.confirmDelete') }}</span
                         >
                         <span
                             v-else
                             class="delete-btn"
                             @click="deleteEvent(category.type)"
-                            >删除</span
+                            >{{ $t('btn.delete') }}</span
                         >
                         <PanelButton
                             :has-icon="false"
                             @click="editType = category.type"
-                            >编辑</PanelButton
+                            >{{ $t('btn.edit') }}</PanelButton
                         >
                     </div>
                     <PanelButton v-else-if="canEdit"
                         @click="handleClickCreate(category.type)"
-                        >创建</PanelButton
+                        >{{ $t('btn.create') }}</PanelButton
                     >
                 </div>
             </template>
-            <div v-if="canEdit" class="box-more">更多功能即将开放</div>
-            <div v-else class="disable-edit">该节点已添加其他事件</div>
+            <div v-if="canEdit" class="box-more">{{ $t('eventSenior.tipText2') }}</div>
+            <div v-else class="disable-edit">{{ $t('eventSenior.tipText3') }}</div>
         </template>
         <template v-else>
             <div v-if="currentData.type == 1" class="question-edit">
                 <div class="question-title">
-                    <span>智能交互问答</span>
+                    <span>{{ $t('eventSenior.categories[0]') }}</span>
                     <span class="icon-wrapper">
                         <svg-icon icon-class="tips" />
                         <div :class="`tips-text ${tipsError ? 'show' : ''}`">
-                            · 至少添加1个问题<br>
-                            · 最多添加5个问题<br>
-                            · 每个问题需在10-40个字符内
+                            · {{ $t('eventSenior.tipText4') }}<br>
+                            · {{ $t('eventSenior.tipText5') }}<br>
+                            · {{ $t('eventSenior.tipText6') }}
                         </div>
                     </span>
                 </div>
@@ -66,7 +66,7 @@
                             <AutoSizeInput
                                 v-if="index == editQuestionIndex"
                                 :key="question.text"
-                                placeholder="请输入预设问题"
+                                :placeholder="$t('eventSenior.placeHoldText1')"
                                 class="question-item-edit"
                                 :value="question.text"
                                 @blur="handleInputBlur"
@@ -79,12 +79,12 @@
                                     <span
                                         class="delete-btn"
                                         @click="deleteQuestion(index)"
-                                        >删除</span
+                                        >{{ $t('btn.delete') }}</span
                                     >
                                     <span
                                         class="edit-btn"
                                         @click="editQuestion(index)"
-                                        >编辑</span
+                                        >{{ $t('btn.edit') }}</span
                                     >
                                     <span class="sort-icon">
                                         <img
@@ -105,22 +105,22 @@
                         class="addNew-btn"
                     >
                         <PanelButton @click="addNewQuestion"
-                            >新问答</PanelButton
+                            >{{ $t('btn.newQuestion') }}</PanelButton
                         >
                     </div>
                 </div>
 
                 <div class="footer-btn">
                     <PanelButton :has-icon="false" @click="handleClickFinish(1)"
-                        >完成</PanelButton
+                        >{{ $t('btn.finish') }}</PanelButton
                     >
                 </div>
             </div>
             <div v-else class="audio-edit">
                 <div class="item-audio">
-                    <div class="item-label">空间音频</div>
+                    <div class="item-label">{{ $t('eventSenior.categories[1]') }}</div>
                     <div class="audio-name">
-                        <span v-if="isUploading" class="audio-u-tip">上传中</span>
+                        <span v-if="isUploading" class="audio-u-tip">{{ $t('eventSenior.tipText7') }}</span>
                         <template v-else>
                             <span class="audio-f">{{ filename }}</span>
                             <svg-icon icon-class="replace" class="icon-replace" @click="triggerUpload" />
@@ -128,7 +128,7 @@
                     </div>
                 </div>
                 <div class="item-audio">
-                    <div class="item-label">声场作用范围</div>
+                    <div class="item-label">{{ $t('eventSenior.label1') }}</div>
                     <div class="progress-wrapper">
                         <el-slider
                             v-model="sliderProgress"
@@ -144,7 +144,7 @@
                             type="text"
                             class="progress-prompt"
                         >
-                        <span> 米 </span>
+                        <span> {{ $t('eventSenior.unit') }} </span>
                     </div>
                     <!-- <div class="progress-prompt">
                         <span :style="{left:sliderProgress+'%'}" class="prompt-l">{{ currentData.nearDistance }}米</span>
@@ -152,7 +152,7 @@
                     </div> -->
                 </div>
                 <div class="btn-group">
-                    <PanelButton v-if="currentData.audioUrl" :has-icon="false" @click="handleClickFinish(2)">完成</PanelButton>
+                    <PanelButton v-if="currentData.audioUrl" :has-icon="false" @click="handleClickFinish(2)">{{ $t('btn.finish') }}</PanelButton>
                 </div>
             </div>
         </template>
@@ -178,11 +178,11 @@ export default {
             isUploading: false,
             eventCategories: [
                 {
-                    name: '智能交互问答',
+                    name: this.$t('eventSenior.categories[0]'),
                     type: 1
                 },
                 {
-                    name: '空间音频',
+                    name: this.$t('eventSenior.categories[1]'),
                     type: 2
                 }
             ],

@@ -1,10 +1,10 @@
 <template>
     <div class="menu-panel sceneEvents">
-        <div class="panel-title">场景事件</div>
+        <div class="panel-title">{{ $t('sceneEvents.title') }}</div>
         <div class="panel-content">
             <div class="event-title">
-                <span>事件名称</span>
-                <span>类型</span>
+                <span>{{ $t('sceneEvents.column1') }}</span>
+                <span>{{ $t('sceneEvents.column2') }}</span>
             </div>
             <draggable
                 v-model="currentEventList"
@@ -30,11 +30,11 @@
                         <span>{{ event.name }}</span>
                         <span>{{ getEventType(event) }}</span>
                         <div v-if="event.missTypes.length&&currentMissTypeNode == event.nodeName" class="panel-rebind">
-                            <div class="title">节点缺失</div>
-                            <el-select v-if="event.missTypes.includes(2)" placeholder="请选择跳转场景" class="p-select" :value="''" @change="handleToSceneSelect">
+                            <div class="title">{{ $t('sceneEvents.tipText1') }}</div>
+                            <el-select v-if="event.missTypes.includes(2)" :placeholder="$t('sceneEvents.placeHoldText1')" class="p-select" :value="''" @change="handleToSceneSelect">
                                 <el-option v-for="item in allScene" :key="`scene_${item.id}`" :value="item.id" :label="item.name" />
                             </el-select>
-                            <el-select v-if="event.missTypes.includes(1)" placeholder="请重新关联节点" class="p-select" :value="event.nodeName" @change="handleBindNodeSelect">
+                            <el-select v-if="event.missTypes.includes(1)" :placeholder="$t('sceneEvents.placeHoldText2')" class="p-select" :value="event.nodeName" @change="handleBindNodeSelect">
                                 <el-option v-for="node in allFlatNodeList" :key="`node_${node.name}`" :label="node.name" :value="node.name" />
                             </el-select>
 
@@ -127,14 +127,14 @@ export default {
     methods: {
         getEventType(event) {
             if (event.type === 1) {
-                return '弹窗';
+                return this.$t('sceneEvents.eventType[0]');
             } else if (event.type === 2) {
-                return '跳转';
+                return this.$t('sceneEvents.eventType[1]');
             } else {
                 if (event.seniorContent.type == 1) {
-                    return '智能问答';
+                    return this.$t('sceneEvents.eventType[2]');
                 } else {
-                    return '空间音频';
+                    return this.$t('sceneEvents.eventType[3]');
                 }
             }
         },

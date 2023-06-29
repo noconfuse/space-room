@@ -43,7 +43,6 @@ export default {
             iframeLoaded: false,
             iframeUrl: process.env.VUE_APP_IFRAME_EDIT_URL,
             uuid: this.$route.query.uuid
-
         };
     },
 
@@ -63,6 +62,7 @@ export default {
         toastConfig() {
             return store.getters.toastConfig;
         }
+
     },
     watch: {
         currentScene: {

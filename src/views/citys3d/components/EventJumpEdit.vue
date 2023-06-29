@@ -2,8 +2,8 @@
     <div class="content-two">
         <template v-if="canEdit">
             <div class="event-new">
-                <span class="event-label">选择目标场景</span>
-                <PanelButton @click="handleAddScene">新场景</PanelButton>
+                <span class="event-label">{{ $t('eventJump.title') }}</span>
+                <PanelButton @click="handleAddScene">{{ $t('btn.addScene') }}</PanelButton>
             </div>
 
             <div v-if="currentData.title" class="modal-content">
@@ -11,15 +11,15 @@
                 <div class="btn-group">
                     <template v-if="!showConfirmDelete">
                         <span class="delete-btn" @click="handleClickDelete"
-                            >清空</span
+                            >{{ $t('btn.clear') }}</span
                         >
-                        <PanelButton :has-icon="false">编辑</PanelButton>
+                        <PanelButton :has-icon="false">{{ $t('btn.edit') }}</PanelButton>
                     </template>
                     <template v-else>
                         <span
                             class="confirm-delete-btn"
                             @click="handleClickConfirmDelete"
-                            >确认清空</span
+                            >{{ $t('btn.confirmClear') }}</span
                         >
                     </template>
                 </div>
@@ -44,19 +44,19 @@
                         :has-icon="false"
                         :disabled="!currentData.toSceneId"
                         @click="handleConfirmSelect"
-                        >确认</PanelButton
+                        >{{ $t('btn.confirm') }}</PanelButton
                     >
                     <span class="cancel-btn" @click="hanldeCancelSelect">
-                        取消
+                        {{ $t('btn.cancel') }}
                     </span>
                 </div>
             </ul>
             <div v-else class="empty-box">
-                <p>无可跳转场景</p>
+                <p>{{ $t('eventJump.tipText1') }}</p>
             </div>
         </template>
         <template v-else>
-            <div class="disable-edit">该节点已添加其他事件</div>
+            <div class="disable-edit">{{ $t('eventJump.tipText2') }}</div>
         </template>
     </div>
 </template>

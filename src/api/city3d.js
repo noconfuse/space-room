@@ -41,3 +41,11 @@ export function getStagingDetail() {
 
     });
 }
+
+export function fanyi(data) {
+    return request({
+        url: '/him-utility/fanyi/fanyi',
+        method: 'post',
+        data
+    });
+}

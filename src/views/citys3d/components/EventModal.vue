@@ -11,7 +11,7 @@
                 >
             </div>
             <div class="modal-content">
-                <span v-if="!currentModalData.text" class="edit-placehold">输入正文内容或拖拽图片、视频、音频上传</span>
+                <span v-if="!currentModalData.text" class="edit-placehold">{{ $t('eventModal.tipText1') }}</span>
                 <div ref="modal-content-edit" class="modal-content-edit" :contenteditable="true" @input="hanldeInput" @blur="handleBlur" v-html="currentModalData.text" />
             </div>
             <!-- <div class="upload-mask" v-if="showFileMak">
@@ -29,34 +29,34 @@
             <div class="modal-footer">
                 <PanelButton @click="triggerChooseMedia">
                     <!-- <i class="el-icon-plus" /> -->
-                    <span>添加媒体</span>
+                    <span>{{ $t('btn.addMedia') }}</span>
                     <input id="uploadMediaInput" type="file" accept=".jpg,.jpeg,.png,.mp4,.mp3" :limit="1" :multiple="false" @change="fileChange">
                     <!-- <UploadFile ref="cityCoverImage" :multiple="false" :limit="1" :file-list.sync="cityCoverImage" accept=".jpg,.jpeg,.png,.mp4,.mp3" style="position: absolute; left: 0; top: 0; opacity: 0; width: 100%; height: 100%" @update:fileList="updateFileList" /> -->
                 </PanelButton>
-                <div class="info">可上传图片、视频、音频文件</div>
+                <div class="info">{{ $t('eventModal.tipText2') }}</div>
                 <div class="tips">
                     <img src="@/assets/images/tips-icon.png" alt="">
                     <div class="tips-modal">
                         <p>
-                            <span>支持 JPG\PNG 图片格式</span>
-                            <span>宽度不超过 900px</span>
-                            <span>单张图片体积不超过 1MB</span>
+                            <span>{{ $t('eventModalEdit.tipText4') }}</span>
+                            <span>{{ $t('eventModalEdit.tipText5') }}</span>
+                            <span>{{ $t('eventModalEdit.tipText6') }}</span>
                         </p>
                         <p>
-                            <span>支持 MP4(H.264) 格式视频</span>
-                            <span>清晰度不小于 1080p</span>
-                            <span>视频体积不超过 100MB</span>
+                            <span>{{ $t('eventModalEdit.tipText7') }}</span>
+                            <span>{{ $t('eventModalEdit.tipText8') }}</span>
+                            <span>{{ $t('eventModalEdit.tipText9') }}</span>
                         </p>
                         <p>
-                            <span>支持 MP3 格式音频</span>
-                            <span>码率 192 kbps   采样率 44.1kHz</span>
-                            <span>音频体积不超过 5MB</span>
+                            <span>{{ $t('eventModalEdit.tipText10') }}</span>
+                            <span>{{ $t('eventModalEdit.tipText11') }}  {{ $t('eventModalEdit.tipText12') }}</span>
+                            <span>{{ $t('eventModalEdit.tipText13') }}</span>
                         </p>
                     </div>
                 </div>
                 <div class="space" />
                 <PanelButton :has-icon="false
-                " @click="handleClickFinish">完成</PanelButton>
+                " @click="handleClickFinish">{{ $t('btn.finish') }}</PanelButton>
                 <!-- <div class="uploadBtn" @click="handleClickFinish">
                     <svg-icon icon-class="upload" />
                     <span>上传</span>

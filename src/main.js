@@ -7,6 +7,7 @@
  * @Description: 程序主入口
  */
 import Vue from 'vue';
+import VueI18n from 'vue-i18n';
 import ECharts from 'vue-echarts';
 
 import 'normalize.css/normalize.css'; // A modern alternative to CSS resets
@@ -27,6 +28,8 @@ import '@/permission'; // permission control
 import syncConfirm from '@/utils/confirm';
 import tipsText from '@/utils/tips-text';
 
+import zh from '@/locale/zh';
+
 /**
  * 指令注册
  */
@@ -45,6 +48,8 @@ Vue.use(ElementUI, { size: 'mini' });
 // 如果想要中文版 element-ui，按如下方式声明
 // Vue.use(ElementUI)
 
+Vue.use(VueI18n);
+
 Vue.component('v-chart', ECharts);
 
 Vue.config.productionTip = false;
@@ -53,9 +58,18 @@ Vue.config.productionTip = false;
 Vue.prototype.$syncConfirm = syncConfirm;
 Vue.prototype.$tipsText = tipsText;
 
+const i18n = new VueI18n({
+    locale: 'zh',
+    fallbackLocale: 'zh',
+    messages: {
+        zh
+    }
+});
+
 new Vue({
     el: '#app',
     router,
     store,
+    i18n,
     render: h => h(App)
 });

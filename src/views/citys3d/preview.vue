@@ -8,15 +8,15 @@
                 class="icon-close"
                 @click="handleClickClose"
             />
-            <div class="modal-title">提交该场景</div>
-            <div class="modal-content">提交审核后，您将无法继续编辑该场景</div>
+            <div class="modal-title">{{ $t('preview.title') }}</div>
+            <div class="modal-content">{{ $t('preview.tipText1') }}</div>
             <div class="modal-footer">
                 <div class="btn-group">
                     <span class="btn-cancel" @click="handleClickClose"
-                        >取消</span
+                        >{{ $t('btn.cancel') }}</span
                     >
                     <PanelButton :has-icon="false" @click="handleSubmit"
-                        >确认提交</PanelButton
+                        >{{ $t('btn.confirmSubmit') }}</PanelButton
                     >
                 </div>
             </div>
@@ -25,11 +25,11 @@
         <div class="bottom">
             <div class="backBtn" @click="goBack">
                 <svg-icon icon-class="arrow-back" />
-                <span>退出预览</span>
+                <span>{{ $t('btn.quitPreview') }}</span>
             </div>
             <div class="submitBtn" @click="confirmModalShow = true">
                 <svg-icon icon-class="upload-w" />
-                <span>提交审核</span>
+                <span>{{ $t('btn.submitReview') }}</span>
             </div>
         </div>
     </div>
@@ -150,7 +150,7 @@ export default {
                 })
             });
             this.confirmModalShow = false;
-            Message.success('提交成功');
+            Message.success(this.$t('preview.tipText2'));
         },
         goBack() {
             this.$router.go(-1);

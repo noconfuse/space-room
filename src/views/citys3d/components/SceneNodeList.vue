@@ -18,11 +18,11 @@
                         icon-class="edit-dis"
                     />
                     <svg-icon v-else icon-class="edit" />
-                    <span>重命名</span>
+                    <span>{{ $t('btn.rename') }}</span>
                 </span>
                 <span class="icon-wrapper" @click="replaceSceneModel(currentScene.id)">
                     <svg-icon icon-class="replace" class="icon-replace" />
-                    <span>替换</span>
+                    <span>{{ $t('btn.replace') }}</span>
                 </span>
                 <span
                     v-if="currentScene.type == 'child'"
@@ -30,7 +30,7 @@
                     @click="handleDeleteScene"
                 >
                     <svg-icon icon-class="delete" />
-                    <span>删除</span>
+                    <span>{{ $t('btn.delete') }}</span>
                 </span>
             </span>
         </div>
@@ -130,10 +130,10 @@
         <div class="panel-bottom">
             <div v-if="!currentGroundNode" class="ground-menu border-top empty">
                 <svg-icon icon-class="ground-gray" class="icon-ground-gray" />
-                <span> 指定场景中的地面 </span>
+                <span> {{ $t('nodeList.tipText1') }} </span>
                 <div class="ground-desc">
-                    <div class="desc-title">指定地面</div>
-                    <div class="desc-t">请选择一个节点，作为该场景的地面</div>
+                    <div class="desc-title">{{ $t('nodeList.tipText2') }}</div>
+                    <div class="desc-t">{{ $t('nodeList.tipText3') }}</div>
                 </div>
             </div>
             <div v-else class="ground-menu border-top">
@@ -142,7 +142,7 @@
                 <span>
                     <span class="icon-wrapper" @click="handleRemoveGroundNode">
                         <svg-icon icon-class="replace" class="icon-replace" />
-                        <span>替换</span>
+                        <span>{{ $t('btn.replace') }}</span>
                     </span>
 
                     <svg-icon
@@ -162,11 +162,11 @@
             <div class="border-top btn-group">
                 <div @click="handleGoSetLanguage">
                     <svg-icon icon-class="language" />
-                    <span>默认语言</span>
+                    <span>{{ $t('btn.defaultLan') }}</span>
                 </div>
                 <div @click="handleClickPreview">
                     <svg-icon icon-class="share" />
-                    <span>查看预览</span>
+                    <span>{{ $t('btn.peview') }}</span>
                 </div>
             </div>
         </div>

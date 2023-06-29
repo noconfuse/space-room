@@ -1,18 +1,18 @@
 <template>
     <div class="menu-panel sceneAttr">
         <input id="hdrUpload" type="file" accept=".hdr" :multiple="false" :limit="1" @change="updateFileList">
-        <div class="panel-title">场景属性</div>
+        <div class="panel-title">{{ $t('sceneAttr.title') }}</div>
         <div class="panel-content">
-            <div class="attr-text">环境</div>
+            <div class="attr-text">{{ $t('sceneAttr.label1') }}</div>
             <div class="attr-text">
-                <span> HDR环境贴图 </span>
+                <span> {{ $t('sceneAttr.label2') }} </span>
                 <PanelButton :has-icon="false" @click="chooseHdr">
                     <svg-icon icon-class="upload-w" />
-                    <span>上传</span>
+                    <span>{{ $t('btn.upload') }}</span>
                 </PanelButton>
             </div>
             <div class="attr-item">
-                <span class="attr-label">色调映射</span>
+                <span class="attr-label">{{ $t('sceneAttr.label3') }}</span>
                 <div class="attr-value">
                     <el-radio-group v-model="toneMapping">
                         <el-radio :label="1">Linear</el-radio>
@@ -21,7 +21,7 @@
                 </div>
             </div>
             <div class="attr-item">
-                <span class="attr-label">曝光强度</span>
+                <span class="attr-label">{{ $t('sceneAttr.label4') }}</span>
                 <div class="attr-value">
                     <div class="progress-wrapper">
                         <el-slider
@@ -42,7 +42,7 @@
                 </div>
             </div>
             <div class="attr-item">
-                <span class="attr-label">精准光源</span>
+                <span class="attr-label">{{ $t('sceneAttr.label5') }}</span>
                 <div class="attr-value">
                     <div class="switch-wrapper">
                         <el-switch
@@ -52,13 +52,13 @@
                             :active-value="1"
                             :inactive-value="0"
                         />
-                        <span>{{ lightOpen ? "打开" : "关闭" }}</span>
+                        <span>{{ lightOpen ? $t('sceneAttr.radio1') :$t('sceneAttr.radio2') }}</span>
                     </div>
                 </div>
             </div>
             <div :class="{ 'light-attr': !lightOpen }">
                 <div class="attr-item">
-                    <span class="attr-label">环境强度</span>
+                    <span class="attr-label">{{ $t('sceneAttr.label6') }}</span>
                     <div class="attr-value">
                         <div class="progress-wrapper">
                             <el-slider
@@ -79,7 +79,7 @@
                     </div>
                 </div>
                 <div class="attr-item">
-                    <span class="attr-label">环境颜色</span>
+                    <span class="attr-label">{{ $t('sceneAttr.label7') }}</span>
                     <div class="attr-value">
                         <div class="switch-wrapper">
                             <el-color-picker v-model="ambientColor" />
@@ -87,7 +87,7 @@
                     </div>
                 </div>
                 <div class="attr-item">
-                    <span class="attr-label">直射强度</span>
+                    <span class="attr-label">{{ $t('sceneAttr.label8') }}</span>
                     <div class="attr-value">
                         <div class="progress-wrapper">
                             <el-slider
@@ -108,7 +108,7 @@
                     </div>
                 </div>
                 <div class="attr-item">
-                    <span class="attr-label">直射颜色</span>
+                    <span class="attr-label">{{ $t('sceneAttr.label9') }}</span>
                     <div class="attr-value">
                         <div class="switch-wrapper">
                             <el-color-picker v-model="directColor" />

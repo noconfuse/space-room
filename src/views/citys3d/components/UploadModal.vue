@@ -1,20 +1,20 @@
 <template>
     <div v-if="uploadModalShow" class="uploadModal">
         <div v-if="showNameEdit" class="renameScene">
-            <div class="title">为场景命名</div>
+            <div class="title">{{ $t('uploadModal.label1') }}</div>
             <div class="inputWrapper">
-                <input v-model="sceneName" type="text" placeholder="输入场景名称">
+                <input v-model="sceneName" type="text" :placeholder="$t('uploadModal.placeHoldText1')">
                 <span v-if="inputError" class="error">
                     <svg-icon icon-class="alert" />
-                    <span>不可重名</span>
+                    <span>{{ $t('uploadModal.tipText1') }}</span>
                 </span>
             </div>
             <PanelButton :has-icon="false" @click="confirmResolve"
-                >确认</PanelButton
+                >{{ $t('btn.confirm') }}</PanelButton
             >
         </div>
         <div v-else-if="loadingStatus == 1" class="progress">
-            <div class="progressTips">上传中</div>
+            <div class="progressTips">{{ $t('eventSenior.tipText7') }}</div>
             <div class="progressBar">
                 <div
                     class="progressStack"
@@ -34,11 +34,11 @@
                 accept=".glb,.gltf"
                 :show-file-list="false"
             >
-                <div class="upload-title">创建新的场景</div>
-                <div class="upload-tips">拖拽上传 glTF 或 glb 模型文件</div>
+                <div class="upload-title">{{ $t('uploadModal.title') }}</div>
+                <div class="upload-tips">{{ $t('uploadModal.tipText2') }}</div>
                 <span class="upload-btn" icon="el-icon-plus">
                     <svg-icon icon-class="plus" />
-                    点击选择文件
+                    {{ $t('uploadModal.tipText3') }}
                 </span>
             </el-upload>
             <svg-icon

@@ -13,17 +13,17 @@
                 accept=".glb,.gltf"
                 :show-file-list="false"
             >
-                <div class="upload-title">创建新的场景</div>
-                <div class="upload-tips">拖拽上传 glTF 或 glb 模型文件</div>
+                <div class="upload-title">{{ $t('uploadModal.title') }}</div>
+                <div class="upload-tips">{{ $t('uploadModal.tipText2') }}</div>
 
-                <PanelButton class="upload-btn">点击选择文件</PanelButton>
+                <PanelButton class="upload-btn">{{ $t('uploadModal.tipText3') }}</PanelButton>
             </el-upload>
         </div>
         <div v-else-if="setLanguage" class="language-block">
             <SetLanguage @next="handleNext" />
         </div>
         <div v-else class="prgress">
-            <div class="progressTips">上传中</div>
+            <div class="progressTips">{{ $t('eventSenior.tipText7') }}</div>
             <div class="progressBar">
                 <div
                     class="progressStack"

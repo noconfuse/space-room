@@ -2,7 +2,7 @@
     <div class="language-wrapper">
         <div class="tips-item">
             <svg-icon icon-class="language-b" />
-            <span>选择你的默认语言</span>
+            <span>{{ $t('setLang.tipText1') }}</span>
         </div>
         <div class="language-list">
             <div
@@ -19,7 +19,7 @@
         </div>
         <div class="bottom-btn">
             <PanelButton :has-icon="false" :disabled="!languageSelected.uuid" @click="handleClickNext"
-                >下一步</PanelButton
+                >{{ $t('btn.next') }}</PanelButton
             >
         </div>
     </div>

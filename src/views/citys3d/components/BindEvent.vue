@@ -6,7 +6,7 @@
         :style="{ top: domPosition.y + 'px', left: domPosition.x + 'px',opacity:domPosition.x?'1':'0'}"
     >
         <div class="panel-title">
-            <span> 添加事件 </span>
+            <span> {{ $t('bindEvent.title') }} </span>
             <svg-icon
                 icon-class="close"
                 class="icon-close"
@@ -14,16 +14,16 @@
             />
         </div>
         <div class="event-o">
-            <span class="event-label">名称</span>
+            <span class="event-label">{{ $t('bindEvent.label1') }}</span>
             <input
                 type="text"
-                placeholder="输入事件名称"
+                :placeholder="$t('bindEvent.placeHoldText1')"
                 :value="currentEvent.name"
                 @input="handleInput"
             >
         </div>
         <div class="event-c">
-            <div class="event-label">选择事件类型</div>
+            <div class="event-label">{{ $t('bindEvent.label2') }}</div>
             <div class="event-tabs">
                 <div
                     v-for="option in tabOptions"
@@ -62,15 +62,15 @@ export default {
             tabOptions: [
                 {
                     type: 1,
-                    name: '弹窗'
+                    name: this.$t('bindEvent.tabTypes[0]')
                 },
                 {
                     type: 2,
-                    name: '跳转'
+                    name: this.$t('bindEvent.tabTypes[1]')
                 },
                 {
                     type: 3,
-                    name: '高级'
+                    name: this.$t('bindEvent.tabTypes[2]')
                 }
             ],
             domPosition: { x: 0, y: 0 }
