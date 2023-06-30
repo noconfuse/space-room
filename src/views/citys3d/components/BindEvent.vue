@@ -59,7 +59,13 @@ export default {
         return {
             eidtModalShow: false,
             showConfirmDelete: false,
-            tabOptions: [
+            domPosition: { x: 0, y: 0 }
+        };
+    },
+
+    computed: {
+        tabOptions() {
+            return [
                 {
                     type: 1,
                     name: this.$t('bindEvent.tabTypes[0]')
@@ -72,12 +78,8 @@ export default {
                     type: 3,
                     name: this.$t('bindEvent.tabTypes[2]')
                 }
-            ],
-            domPosition: { x: 0, y: 0 }
-        };
-    },
-
-    computed: {
+            ];
+        },
         currentEvent() {
             return store.getters.currentEvent;
         },

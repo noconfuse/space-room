@@ -5,7 +5,7 @@
                 <input
                     type="text"
                     class="input-title"
-                    placeholder="输入该内容介绍的标题"
+                    :placeholder="$t('eventModal.tipText3')"
                     :value="currentModalData.title"
                     @input="handleTitleInput"
                 >

@@ -19,8 +19,11 @@ export default {
             this.addTags();
         },
         lang(code) {
-            if (!code || code == 'zh') return;
-
+            if (!code) return;
+            if (code == 'zh') {
+                this.$i18n.locale = code;
+                return;
+            }
             const message = this.$i18n.messages['zh'];
             const messageArr = [];
             this.recusiveMessage(message, messageArr);

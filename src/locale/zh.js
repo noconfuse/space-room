@@ -108,7 +108,8 @@ export default {
     },
     eventModal: {
         tipText1: '输入正文内容或拖拽图片、视频、音频上传',
-        tipText2: '可上传图片、视频、音频文件'
+        tipText2: '可上传图片、视频、音频文件',
+        tipText3: '输入该内容介绍的标题'
     },
     setLang: {
         tipText1: '选择你的默认语言'
