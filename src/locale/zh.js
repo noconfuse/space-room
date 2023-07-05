@@ -35,7 +35,7 @@ export default {
     },
     sceneAttr: {
         title: '场景属性',
-        lable1: '环境',
+        label1: '环境',
         label2: 'HDR环境贴图',
         label3: '色调映射',
         label4: '曝光强度',
