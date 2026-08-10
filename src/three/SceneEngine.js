@@ -1,0 +1,1549 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { MathUtils } from 'three';
+import * as TWEEN from '@tweenjs/tween.js';
+
+import { loadModel, loadHDR } from './loaders';
+import InteractSprite from './InteractSprite';
+import CustomControls from './CustomControls';
+import { CAMERA_HEIGHT } from './constants';
+
+const triggerEvent = Symbol('triggerEvent');
+
+// 事件/节点高亮统一颜色（黄色）
+const HIGHLIGHT_COLOR = 0xffd400;
+
+/**
+ * 通用场景引擎
+ * 根据 mode = 'editor' | 'preview' 切换行为
+ * 通过 EventBus 与 Vue 层通信
+ */
+export default class SceneEngine {
+  constructor(container, { mode = 'preview', bus }) {
+    this.container = container;
+    this.mode = mode; // 'editor' | 'preview'
+    this.bus = bus; // Vue 层的事件总线
+
+    this.camera;
+    this.renderer;
+    this.scene;
+    this.controls; // OrbitControls (editor) 或 CustomControls (preview)
+    this.animationId = 0;
+    this.raycaster = new THREE.Raycaster();
+    this.ambientLight;
+    this.directLight;
+    this._cameraMarker;
+    this.model;
+    this.envMap;
+    this.groundObj;
+    this.name2TriggerNode = new Map();
+    // 音频事件：key -> { sound, source, audioContent }
+    // sound: THREE.PositionalAudio；source: 节点对象 / Vector3；
+    // autoplay 为 true 时进入预览即开始播放，距离由 PannerNode 自动衰减。
+    this.audioEvents = new Map();
+    // 全局 AudioListener：跟随相机，所有 PositionalAudio 共享一个监听器
+    this.audioListener = null;
+    this.pickType = 0;
+    // 当前高亮目标（去重用）：场景点击同步高亮后，store watch 会再次触发 setHighlightNode，
+    // 目标相同则跳过重建，避免重复开销
+    this._highlightNodeName = '';
+    // 高亮节点时保存的 mesh -> 原材质，清除时恢复。
+    // 材质替换方案：零新增 draw call、无几何创建，多 mesh 大模型下毫秒级完成，
+    // 避免原 overlay 覆盖层方案在点击后阻塞主线程导致高亮延迟。
+    this._highlightOriginalMaterials = new Map();
+    // 事件列表选中的点事件高亮标记
+    this._highlightPointMarker = null;
+    // 待编辑事件：用户点击场景后暂存，弹窗编辑期间不入库
+    // kind: 'point' | 'node'
+    this._pendingEvent = null;
+    this._pendingPointMarker = null;
+    // 编辑既有事件时的原 key（确认时写回原 key，避免点事件坐标重编码后 key 漂移）
+    this._pendingEditKey = null;
+    // 更换目标前的最初 key（确认时若 key 已变化，删除旧位置的事件）
+    this._previousEventKey = null;
+    // 编辑弹窗中「更换节点/更换位置」模式：复用 pickType 3/4 拾取，仅更新目标不重置其他字段
+    this._repickingTarget = false;
+    // 点标记尺寸缓存（模型包围盒计算一次，模型重载时由 _resetCamera 重新计算）
+    this._markerSizeCache = 0;
+    // 场景加载令牌：setSceneConfig 每次调用递增，异步加载完成后令牌过期则丢弃结果。
+    // 保证并发/重复调用时「最后一次发起的加载」才真正生效，杜绝多模型叠加。
+    this._loadToken = 0;
+    this._hdrToken = 0;
+    // 当前已加载的场景 id（供上层跳过重复加载）
+    this.lastSceneId = '';
+
+    this._init();
+  }
+
+  // ============= 初始化 =============
+
+  _init() {
+    this._initRenderer();
+    this._initScene();
+    this._initCamera();
+    this._initLights();
+    this._initEvents();
+  }
+
+  _initRenderer() {
+    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.BasicShadowMap;
+    this.renderer.outputEncoding = THREE.sRGBEncoding;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.setPixelRatio(window.devicePixelRatio);
+    const width = this.container.offsetWidth;
+    const height = this.container.offsetHeight;
+    this.renderer.setSize(width, height);
+    this.container.appendChild(this.renderer.domElement);
+  }
+
+  _initScene() {
+    this.scene = new THREE.Scene();
+    const environment = new RoomEnvironment();
+    const pmremGenerator = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmremGenerator.fromScene(environment, 0.04).texture;
+  }
+
+  _initCamera() {
+    const aspect = this.container.offsetWidth / this.container.offsetHeight;
+    this.camera = new THREE.PerspectiveCamera(55, aspect, 0.1, 1000);
+  }
+
+  _initLights() {
+    this.ambientLight = new THREE.AmbientLight(0xffffff, 0.3);
+    this.scene.add(this.ambientLight);
+    this.directLight = new THREE.DirectionalLight(0xffffff, 2);
+    this.scene.add(this.directLight);
+  }
+
+  _initEvents() {
+    window.addEventListener('resize', this._onResize);
+    if (this.mode === 'editor') {
+      this.renderer.domElement.addEventListener('mousedown', this._onPointerDown);
+      this.renderer.domElement.addEventListener('mouseup', this._onPointerUp);
+      this.renderer.domElement.addEventListener('click', this._onSceneClick);
+      this.renderer.domElement.addEventListener('touchstart', this._onPointerDown, { passive: true });
+      this.renderer.domElement.addEventListener('touchend', this._onPointerUp, { passive: true });
+    }
+  }
+
+  /**
+   * 记录按下时的起点，用于判断是「点击」还是「拖动」
+   */
+  _onPointerDown = (e) => {
+    const x = e.clientX ?? e.touches?.[0]?.clientX;
+    const y = e.clientY ?? e.touches?.[0]?.clientY;
+    this._pointerStart = { x, y };
+  };
+
+  /**
+   * 抬起时计算位移，超过阈值则标记为「拖动」，
+   * 后续的 click 事件将被忽略，避免拖动后误触发选中。
+   */
+  _onPointerUp = (e) => {
+    if (!this._pointerStart) return;
+    const x = e.clientX ?? e.changedTouches?.[0]?.clientX;
+    const y = e.clientY ?? e.changedTouches?.[0]?.clientY;
+    if (x == null || y == null) return;
+    const dx = x - this._pointerStart.x;
+    const dy = y - this._pointerStart.y;
+    // 5px 内认为是点击；超过则视为拖动
+    this._wasDragging = Math.hypot(dx, dy) > 5;
+    this._pointerStart = null;
+  };
+
+  _onResize = () => {
+    if (!this.container) return;
+    this.camera.aspect = this.container.offsetWidth / this.container.offsetHeight;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(this.container.offsetWidth, this.container.offsetHeight);
+    this.renderer.render(this.scene, this.camera);
+  };
+
+  // ============= 事件系统 =============
+
+  [triggerEvent](eventName, ...params) {
+    // 统一通过 Vue EventBus 与上层通信
+    this.bus?.emit(eventName, ...params);
+  }
+
+  // ============= 模型加载 =============
+
+  /**
+   * 完整重建场景（场景切换时调用）。
+   * 流程：清空旧内容 → 加载模型 → 加载 HDR → 应用灯光/色调 → 编辑器标记/预览漫游。
+   * 模型 / HDR 的异步加载都以令牌校验收尾：一旦期间发起了更新的 setSceneConfig，
+   * 本次结果整体丢弃，从根源上杜绝「多个模型叠加」。
+   */
+  async setSceneConfig(config) {
+    if (!config) return;
+    const token = ++this._loadToken;
+    this.lastSceneId = config.sceneId;
+    this._clearScene();
+    this._currentConfig = this._snapshotConfig(config);
+
+    // 模型
+    if (config.modelLinkUrl) {
+      this[triggerEvent]('onLoadProgress', { type: 'model', loaded: 0, total: 100 });
+      try {
+        const ext = config.modelExt || this._extFromUrl(config.modelLinkUrl);
+        const model = await loadModel(config.modelLinkUrl, ext, ({ loaded, total }) => {
+          this[triggerEvent]('onLoadProgress', { type: 'model', loaded, total });
+        });
+        // 已被更新的配置取代：丢弃本次结果，不再触碰场景
+        if (token !== this._loadToken) {
+          this._disposeObject(model);
+          return;
+        }
+        this.model = model;
+        this.scene.add(this.model);
+        this[triggerEvent]('onModelAdded', this._buildNodeTree(this.model));
+        this._resetCamera(this.model);
+        if (this.mode === 'editor' && config.currentNodeInEdit) {
+          this.setHighlightNode(config.currentNodeInEdit);
+        }
+      } catch (err) {
+        console.error('模型加载失败:', err);
+        this[triggerEvent]('onError', err);
+        return;
+      }
+    }
+
+    // HDR（在模型之后加载，便于检测模型自带天穹）
+    if (config.hdrPic) {
+      await this._loadHDR(config);
+    }
+
+    // 灯光 / 色调（同步应用当前配置）
+    this.updateToneMapping(config.toneMapping ?? 4);
+    this.updateToneMappingExposure(config.toneMappingExposure ?? 1);
+    this.updateAmbient(config.ambientColor ?? '#ffffff', config.ambientIntensity ?? 0.3);
+    this.updateDirect(config.directColor ?? '#ffffff', config.directIntensity ?? 2);
+    this.toggleLight(config.lightOpen ?? 1);
+
+    // 节点显隐：编辑器与预览共用（隐藏的节点在预览中同样不可见）
+    if (config.hideNodes) this.setNodesVisible(config.hideNodes);
+
+    // 编辑器：初始视角标记
+    if (this.mode === 'editor') {
+      if (config.cameraPosition) this.setCameraMarker(config.cameraPosition);
+      else this.clearCameraMarker();
+    }
+
+    // 预览器：地面、第一人称控制、事件精灵
+    if (this.mode === 'preview' && this.model) {
+      this._setupPreviewScene(config);
+    }
+
+    this[triggerEvent]('onConfigApplied', config);
+  }
+
+  /**
+   * 增量更新（编辑器拖动滑杆、切换灯光等实时编辑时调用）。
+   * 不做模型重载，所有设置幂等。
+   */
+  updateLive(config) {
+    if (!config) return;
+    this.updateToneMapping(config.toneMapping ?? 4);
+    this.updateToneMappingExposure(config.toneMappingExposure ?? 1);
+    this.updateAmbient(config.ambientColor ?? '#ffffff', config.ambientIntensity ?? 0.3);
+    this.updateDirect(config.directColor ?? '#ffffff', config.directIntensity ?? 2);
+    this.toggleLight(config.lightOpen ?? 1);
+
+    // HDR 变化（上传 / 清除）单独走异步流程，并更新快照供后续 diff
+    if (config.hdrPic !== this._currentConfig?.hdrPic) {
+      this._currentConfig = this._snapshotConfig(config);
+      if (config.hdrPic) this._loadHDR(config);
+      else this._clearHDR();
+    }
+  }
+
+  /**
+   * 生成配置快照：嵌套对象需拷贝，避免上层就地修改（如 setCameraPosition）破坏差分判断
+   */
+  _snapshotConfig(cfg) {
+    return {
+      ...cfg,
+      cameraPosition: cfg.cameraPosition ? { ...cfg.cameraPosition } : cfg.cameraPosition,
+      hideNodes: cfg.hideNodes ? [...cfg.hideNodes] : cfg.hideNodes
+    };
+  }
+
+  /**
+   * 从 URL 推断模型格式（旧数据无 modelExt 字段时兜底）
+   */
+  _extFromUrl(url) {
+    try {
+      const path = new URL(url, location.origin).pathname;
+      return path.split('.').pop()?.toLowerCase() || '';
+    } catch {
+      return '';
+    }
+  }
+
+  /**
+   * 清空场景内全部动态内容（模型 / 地面 / HDR / 精灵 / 标记 / 高亮 / 待编辑事件）。
+   * 只保留 renderer、scene、camera 与常驻灯光。
+   */
+  _clearScene() {
+    // 使正在进行的 HDR 加载失效，避免旧场景的 HDR 应用到新场景
+    this._hdrToken++;
+    this._clearHighlight();
+    this._clearInteractSprites();
+    // 音频事件先停掉，避免切场景后旧音频仍在播放
+    this._clearAudioEvents();
+    this._clearPendingEvent();
+    this.clearCameraMarker();
+
+    // 无地面节点时 groundObj 退化为模型本身：先取引用再统一置空，避免同一对象被重复 dispose
+    const model = this.model;
+    const ground = this.groundObj;
+    this.model = null;
+    this.groundObj = null;
+    if (model) {
+      this.scene.remove(model);
+      this._disposeObject(model);
+    }
+    if (ground && ground !== model) {
+      this.scene.remove(ground);
+      this._disposeObject(ground);
+    }
+    this._clearHDR();
+
+    // 预览器的第一人称控制器随场景重建；编辑器 OrbitControls 保留复用
+    if (this.mode === 'preview' && this.controls) {
+      this.controls.removeEvents?.();
+      this.controls = null;
+    }
+  }
+
+  /**
+   * 递归释放几何 / 材质 / 纹理（含材质数组），供模型卸载时调用。
+   */
+  _disposeObject(object) {
+    if (!object) return;
+    object.traverse((child) => {
+      if (!child.isMesh) return;
+      child.geometry?.dispose();
+      const materials = Array.isArray(child.material) ? child.material : [child.material];
+      materials.forEach((mat) => {
+        if (!mat) return;
+        ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'alphaMap', 'bumpMap', 'displacementMap'].forEach(
+          (key) => mat[key]?.dispose?.()
+        );
+        mat.dispose?.();
+      });
+    });
+  }
+
+  async _loadHDR(config) {
+    // 独立令牌：上传 HDR 后立刻切换场景时，旧请求结果作废
+    const hdrToken = ++this._hdrToken;
+    try {
+      const texture = await loadHDR(config.hdrPic, ({ loaded, total }) => {
+        this[triggerEvent]('onLoadProgress', { type: 'hdr', loaded, total });
+      });
+      if (hdrToken !== this._hdrToken) {
+        texture.dispose();
+        return;
+      }
+      texture.mapping = THREE.EquirectangularReflectionMapping;
+      texture.encoding = THREE.sRGBEncoding;
+      texture.generateMipmaps = false;
+      this.envMap = texture;
+      // 环境反射 (PBR) 始终用 HDR，但场景背景：若模型自带天穹节点（BackSide Mesh），
+      // 则跳过 HDR 背景，避免双层天穹造成渲染异常
+      this.scene.environment = texture;
+      if (!this._hasSkydome()) {
+        this.scene.background = texture;
+      } else {
+        console.info('[SceneEngine] 模型自带天穹节点，跳过 HDR 背景');
+      }
+    } catch (err) {
+      console.error('HDR 加载失败:', err);
+    }
+  }
+
+  /**
+   * 检测当前模型是否自带天穹节点。
+   * 判定规则：存在 material.side === BackSide 的 Mesh（常见 Sky Sphere 写法）。
+   */
+  _hasSkydome() {
+    if (!this.model) return false;
+    let found = false;
+    this.model.traverse((obj) => {
+      if (found) return;
+      if (obj.isMesh && obj.material && obj.material.side === THREE.BackSide) {
+        found = true;
+      }
+    });
+    return found;
+  }
+
+  /**
+   * 清除 HDR 背景与环境贴图，背景回退为 null（依赖 scene.background 默认色）。
+   * 场景 background 设为 null + clearColor 即可。
+   */
+  _clearHDR() {
+    if (this.envMap) {
+      this.envMap.dispose?.();
+      this.envMap = null;
+    }
+    this.scene.background = null;
+    this.scene.environment = null;
+  }
+
+  _buildNodeTree(root) {
+    // 只把「有名字的节点」暴露给上层。
+    // 命名规则：保留层级的父子关系（按原模型树），未命名的中间节点透传。
+    const result = [];
+    const walk = (obj) => {
+      const node = {
+        name: obj.name,
+        uuid: obj.uuid,
+        children: []
+      };
+      obj.children.forEach((child) => {
+        // 如果子节点有名字，作为独立节点；否则下钻
+        if (child.name) {
+          node.children.push(walk(child));
+        } else {
+          child.children.forEach((grand) => node.children.push(walk(grand)));
+        }
+      });
+      return node;
+    };
+
+    // 把根节点的直接子节点展开（忽略无名的根 group）
+    root.children.forEach((child) => {
+      if (child.name) {
+        result.push(walk(child));
+      } else {
+        child.children.forEach((grand) => {
+          if (grand.name) result.push(walk(grand));
+          else grand.traverse((g) => g.name && result.push(walk(g)));
+        });
+      }
+    });
+    return result;
+  }
+
+  _resetCamera(model) {
+    const objBox = new THREE.Box3().setFromObject(model);
+    const objBoxCenter = objBox.getCenter(new THREE.Vector3());
+    const objSize = objBox.getSize(new THREE.Vector3());
+    const boxSize = objSize.length();
+    // 缓存模型包围盒尺寸：点标记 / 摄像头 / 初始视角高度都按模型尺度缩放
+    this._modelBoxSize = boxSize;
+    // 缓存点标记尺寸（随模型尺度缩放），模型重载时重新计算
+    this._markerSizeCache = Math.max(objSize.x, objSize.z) * 0.015 || 1.2;
+
+    const halfSizeToFitOnScreen = boxSize * 0.4;
+    const halfFovY = MathUtils.degToRad(this.camera.fov * 0.5);
+    const distance = halfSizeToFitOnScreen / Math.tan(halfFovY);
+    const direction = new THREE.Vector3()
+      .subVectors(this.camera.position, objBoxCenter)
+      .multiply(new THREE.Vector3(1, 0, 1))
+      .normalize();
+    this.camera.position.copy(direction.multiplyScalar(distance).add(objBoxCenter));
+
+    this.camera.near = boxSize / 100;
+    this.camera.far = boxSize * 100;
+    this.camera.updateProjectionMatrix();
+    this.camera.lookAt(objBoxCenter.x, objBoxCenter.y, objBoxCenter.z);
+
+    if (this.controls && this.controls.target) {
+      this.controls.maxDistance = boxSize * 10;
+      this.controls.target.copy(objBoxCenter);
+      this.controls.update?.();
+    }
+
+    // 编辑器：初始化 OrbitControls
+    if (this.mode === 'editor' && !this.controls) {
+      this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+      this.controls.maxDistance = boxSize * 10;
+      this.controls.target.copy(objBoxCenter);
+      this.controls.update();
+    }
+  }
+
+  // ============= 预览器场景设置 =============
+
+  _setupPreviewScene(config) {
+    if (!this.model) return;
+
+    // 清理之前的事件精灵
+    this._clearInteractSprites();
+
+    const { groundNode, cameraPosition } = config;
+
+    // 漫游表面：优先使用用户指定的地面节点；历史/示例数据无地面节点时退化为模型整体，
+    // 在模型真实表面上拾取移动，而不是凭空生成的占位平面（占位平面与真实地面对不齐，已被移除）
+    this.groundObj = groundNode
+      ? this.scene.getObjectByName(groundNode)
+      : this.model;
+
+    const groundBox = new THREE.Box3().setFromObject(this.groundObj);
+
+    const farDistance = Math.pow(groundBox.max.z ** 2 + groundBox.max.x ** 2, 0.5);
+    // 第一人称：近裁剪面必须远小于人眼高度，否则脚下近处地面被裁剪，
+    // 屏幕最下方会露出天空（地面被截断在画面中段）
+    this.camera.near = Math.max(this.getEyeHeight() * 0.1, 0.05);
+    this.camera.far = farDistance + 1000;
+
+    if (cameraPosition) {
+      this.camera.position.set(
+        cameraPosition.x,
+        cameraPosition.y,
+        cameraPosition.z
+      );
+    } else {
+      // 默认相机：模型最低点 + 人眼高度，水平看向模型中心（第一人称视角）
+      const modelBox = new THREE.Box3().setFromObject(this.model);
+      this.camera.position.set(
+        modelBox.getCenter(new THREE.Vector3()).x,
+        modelBox.min.y + this.getEyeHeight(),
+        modelBox.getCenter(new THREE.Vector3()).z
+      );
+    }
+    // 看向：水平方向看向模型中心，保证视野自然、地面在脚下而非前方
+    if (this.model) {
+      const center = new THREE.Box3().setFromObject(this.model).getCenter(new THREE.Vector3());
+      this.camera.lookAt(center.x, this.camera.position.y, center.z);
+    }
+    this.camera.updateProjectionMatrix();
+
+    InteractSprite.setCamera(this.camera);
+
+    // 首次进入 preview 时挂上 AudioListener 给音频事件使用，重复进入复用同一个 listener。
+    this._setupAudioListener();
+
+    // 初始化或更新控制器
+    if (this.controls) {
+      this.controls.removeEvents?.();
+    }
+    this.controls = new CustomControls(
+      this.camera,
+      this.renderer,
+      this.scene,
+      this.groundObj,
+      () => InteractSprite.updateStick()
+    );
+    this.controls.setEyeHeight(this.getEyeHeight());
+
+    // 注册事件精灵
+    this._registerEvents(config.eventList || {});
+    InteractSprite.updateStick();
+
+    // 启动动画循环（如果还没启动）
+    if (!this.animationId) this._animate();
+  }
+
+  _clearInteractSprites() {
+    for (const sprite of this.name2TriggerNode.values()) {
+      this.scene.remove(sprite);
+    }
+    this.name2TriggerNode.clear();
+    InteractSprite.clear();
+  }
+
+  /**
+   * 释放并停止所有音频事件。
+   * 切换场景 / 卸载时调用，确保不再播放且 AudioContext 不积累资源。
+   */
+  _clearAudioEvents() {
+    this.audioEvents.forEach(({ sound, host }) => {
+      try {
+        sound.stop?.();
+      } catch (_) {
+        /* ignore */
+      }
+      // 停止后再解绑音频源（防止 AudioBuffer 复用导致下次无法重新 setBuffer）
+      try {
+        sound.disconnect?.();
+      } catch (_) {
+        /* ignore */
+      }
+      // 从宿主（节点 / 场景占位对象）上摘除 sound
+      if (host && host.remove) {
+        host.remove(sound);
+      } else if (sound.parent) {
+        sound.parent.remove(sound);
+      }
+      // 点事件用到的占位对象一并移除，避免场景重建时堆积
+      if (host && host.isAudioPlaceholder) {
+        this.scene.remove(host);
+      }
+    });
+    this.audioEvents.clear();
+  }
+
+  /**
+   * AudioListener 仅在 preview 模式需要：跟随相机，所有 PositionalAudio 共享一个监听器。
+   * 编辑器不需要（顺便保存：避免每次刷新引擎都弹出「权限」提示影响编辑体验）。
+   * 必须在 setSceneConfig 拿到 camera 之后调用，且只能创建一次（重复 add 会抛错）。
+   */
+  _setupAudioListener() {
+    if (this.mode !== 'preview') return;
+    if (this.audioListener) return;
+    if (!this.camera) return;
+    try {
+      const AudioListenerCtor = THREE.AudioListener;
+      if (!AudioListenerCtor) return; // 极少数三方构建无该类，兜底
+      this.audioListener = new AudioListenerCtor();
+      this.camera.add(this.audioListener);
+    } catch (e) {
+      console.warn('[SceneEngine] AudioListener 初始化失败', e);
+    }
+  }
+
+  /**
+   * 注册 type=4 音频事件（仅 preview）：
+   * - 创建 PositionalAudio，设置 refDistance / maxDistance / rolloffFactor / volume / loop
+   * - 节点事件：把 sound 加到节点对象（跟随节点位置）
+   * - 点事件：把 sound 加到 scene，固定世界坐标
+   * - autoplay=true 时自动播放（必须等音频 buffer 加载完成后再 play，否则部分浏览器 noop）
+   * - autoplay=false 时不自动播放，但生成可由 UI 触发的播放函数挂在 userData.startPlay
+   */
+  _registerAudioEvent(key, eventData) {
+    if (this.mode !== 'preview') return;
+    const audioContent = eventData.audioContent;
+    if (!audioContent?.url || !this.audioListener) return;
+
+    const AudioCtor = THREE.PositionalAudio;
+    const AudioLoaderCtor = THREE.AudioLoader;
+    if (!AudioCtor || !AudioLoaderCtor) {
+      console.warn('[SceneEngine] 当前 THREE 版本未包含 PositionalAudio / AudioLoader');
+      return;
+    }
+
+    const isPointHotspot = key.startsWith('point_');
+    let host = null;
+    if (isPointHotspot) {
+      const p = this._parsePointKey(key);
+      if (!p) return;
+      // 点事件：用一个占位 Object 承载位置，避免点事件没有可挂的 Object3D
+      const placeholder = new THREE.Object3D();
+      placeholder.isAudioPlaceholder = true;
+      placeholder.position.set(p.x, p.y, p.z);
+      this.scene.add(placeholder);
+      host = placeholder;
+    } else {
+      const obj = this.scene.getObjectByName(eventData.target || key);
+      if (!obj) return;
+      host = obj;
+    }
+
+    const sound = new AudioCtor(this.audioListener);
+    // 配置空间参数：three.js PositionalAudio 直接代理到 PannerNode
+    sound.setRefDistance(audioContent.refDistance ?? 1);
+    sound.setMaxDistance(audioContent.maxDistance ?? 30);
+    sound.setRolloffFactor(audioContent.rolloffFactor ?? 1);
+    sound.setVolume(audioContent.volume ?? 0.8);
+    sound.setLoop(!!audioContent.loop);
+
+    host.add(sound);
+    this.audioEvents.set(key, { sound, host });
+
+    const loader = new AudioLoaderCtor();
+    loader.load(
+      audioContent.url,
+      (buffer) => {
+        sound.setBuffer(buffer);
+        if (audioContent.autoplay !== false) {
+          // autoplay 策略：很多浏览器对未交互页面的自动播放静音，
+          // 因此真正自动播放由用户首次点击 / 移动后再启动（见 Preview.vue / PublishViewer.vue）
+          // 这里只负责绑定尝试播放的逻辑，避免冷启动直接 noop
+          this._tryPlayPositional(sound);
+        }
+      },
+      undefined,
+      (err) => {
+        console.warn('[SceneEngine] 音频加载失败', audioContent.url, err);
+      }
+    );
+  }
+
+  /**
+   * 尝试播放 PositionalAudio：吞掉 Promise 拒绝（autoplay 受限时浏览器会拒绝），
+   * 同时维持播放锁定：浏览器 / 系统首次手势后再调用一次即可解锁。
+   */
+  _tryPlayPositional(sound) {
+    try {
+      const p = sound.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch (_) {
+      /* ignore */
+    }
+  }
+
+  /**
+   * 由页面交互（用户点击 / 移动）解锁音频：尝试播放所有 autoplay 事件源。
+   * 仅在 preview 模式生效；编辑器内不会主动播音频。
+   */
+  unlockAudio() {
+    if (this.mode !== 'preview') return;
+    this.audioEvents.forEach(({ sound }) => {
+      if (!sound || !sound.buffer) return;
+      // 已经在播放就跳过
+      if (sound.isPlaying) return;
+      this._tryPlayPositional(sound);
+    });
+  }
+
+  /**
+   * 在指定 key 处播放音频（autoplay=false 时的手动入口，未来 UI 可调用）。
+   */
+  playAudioEvent(key) {
+    const entry = this.audioEvents.get(key);
+    if (!entry) return;
+    this._tryPlayPositional(entry.sound);
+  }
+
+  /**
+   * 停止指定音频事件
+   */
+  stopAudioEvent(key) {
+    const entry = this.audioEvents.get(key);
+    if (!entry) return;
+    try {
+      entry.sound.stop?.();
+    } catch (_) {
+      /* ignore */
+    }
+  }
+
+  _registerEvents(eventList) {
+    Object.keys(eventList).forEach((name) => {
+      const eventData = eventList[name];
+      if (!name) return;
+
+      const isPointHotspot = name.startsWith('point_');
+      let object = null;
+      let point = null;
+
+      if (isPointHotspot) {
+        const p = this._parsePointKey(name);
+        if (!p) return;
+        point = new THREE.Vector3(p.x, p.y, p.z);
+      } else {
+        object = this.scene.getObjectByName(name);
+      }
+
+      const isModal = !!eventData.modalContent?.title || !!eventData.modalContent?.text;
+      const isJump = !!eventData.jumpContent?.toSceneId;
+      const isSenior =
+        (eventData.seniorContent?.questionList?.length > 0) ||
+        !!eventData.seniorContent?.audioUrl;
+      // type===4 为新加入的「3D 音频」事件；带 url 才视为有效
+      const isAudio = eventData.type === 4 && !!eventData.audioContent?.url;
+
+      if (isModal) {
+        // 相对路径：主应用以 / 为根；发布包内随 ./static/ 分发，任意子路径可部署
+        const sprite = InteractSprite.create('./static/info.png', { ...eventData });
+        this.name2TriggerNode.set(name, sprite);
+        this.scene.add(sprite);
+        InteractSprite.stickToObject(sprite, isPointHotspot ? point : object);
+      }
+
+      if (isSenior && eventData.seniorContent.questionList?.length) {
+        const sprite = InteractSprite.create('./static/more.png', { ...eventData });
+        this.name2TriggerNode.set(name, sprite);
+        this.scene.add(sprite);
+        InteractSprite.stickToObject(sprite, isPointHotspot ? point : object);
+      }
+
+      if (isJump && object) {
+        this.name2TriggerNode.set(name, object);
+      }
+
+      // 3D 音频：preview 模式创建 PositionalAudio 跟随相机播放；编辑器模式无操作
+      if (isAudio) {
+        this._registerAudioEvent(name, eventData);
+      }
+
+      if (object) {
+        object.userData = { ...eventData, nodeName: name };
+      }
+    });
+  }
+
+  // ============= 编辑器交互 =============
+
+  setPickType(type) {
+    // type: 0 选择节点 / 2 拾取初始视角 / 3 添加点事件 / 4 添加节点事件
+    this.pickType = type;
+    if (type === 0) this._repickingTarget = false;
+  }
+
+  /**
+   * 编辑弹窗中更换事件目标：复用点/节点拾取模式，只更新 pendingEvent.target
+   * kind: 'point' | 'node'
+   */
+  rePickTarget(kind) {
+    this._repickingTarget = true;
+    this.pickType = kind === 'point' ? 3 : 4;
+  }
+
+  // ============= 待编辑事件 =============
+
+  /**
+   * 进入添加事件模式：用户在 3D 场景中点击后产生 pendingEvent，弹窗编辑期间不入库
+   * kind: 'point' | 'node'
+   */
+  enterAddEventMode(kind) {
+    this._clearPendingEvent();
+    this.pickType = kind === 'point' ? 3 : 4;
+  }
+
+  /**
+   * 打包待编辑事件供弹窗使用，附带 key 元数据供上层判断目标冲突
+   */
+  _pendingEventPayload() {
+    return {
+      ...this._pendingEvent,
+      _editKey: this._pendingEditKey,
+      _previousKey: this._previousEventKey
+    };
+  }
+
+  /**
+   * 创建默认的 audioContent，初始参数对应「房间大小声源」，
+   * 进入弹窗后作者调整 maxDistance / rolloffFactor 等参数。
+   * 这些值与 three.js PositionalAudio 的 API 保持一致：
+   * refDistance 默认 1（距离 1 米时原音量），maxDistance 沿用 Web Audio 经验值。
+   */
+  _createDefaultAudioContent() {
+    return {
+      url: '',
+      name: '',
+      // Web Audio 空间参数（标准 PannerNode 接口字段名）
+      refDistance: 1, // 参考距离：在此距离内不衰减
+      maxDistance: 30, // 最大半径：超出此距离无声
+      rolloffFactor: 1, // 衰减系数：越大衰减越快
+      volume: 0.8,
+      loop: true,
+      autoplay: true
+    };
+  }
+
+  /**
+   * 编辑既有事件：读取 eventList 数据装载到 pendingEvent，弹窗打开即有内容
+   * key 为事件键（节点名或 point_x_y_z）
+   */
+  loadEventForEdit(key) {
+    const event = this._currentConfig?.eventList?.[key];
+    if (!event) return;
+    const isPoint = key.startsWith('point_');
+    this._pendingEvent = {
+      ...event,
+      // 兼容旧数据：事件可能缺少 kind/target，按 key 推断
+      kind: event.kind || (isPoint ? 'point' : 'node'),
+      target: event.target || (isPoint ? this._parsePointKey(key) : key),
+      // 兼容：旧事件没有 audioContent 时补默认值（保持弹窗各 tab 字段可读）
+      audioContent: { ...this._createDefaultAudioContent(), ...(event.audioContent || {}) }
+    };
+    // 编辑既有事件时，确认仍写回原 key（点事件坐标在编辑中不可变）
+    this._pendingEditKey = key;
+    // 记录最初 key：更换目标后确认时删除旧位置的事件
+    this._previousEventKey = key;
+    this.bus?.emit('add-event-picked', this._pendingEventPayload());
+  }
+
+  /**
+   * 用户在弹窗中编辑 pendingEvent 的字段
+   */
+  updatePendingEvent(patch) {
+    if (!this._pendingEvent) return;
+    // 注意：不能先 Object.assign 再合并嵌套对象 —— patch 里只带部分字段的
+    // modalContent（如 { title }）会先整体覆盖原对象，导致 text/title 等其余字段丢失。
+    // 因此先合并到新对象：嵌套对象各自按「原值 + patch」合并，顶层字段由 patch 覆盖。
+    const merged = {
+      ...this._pendingEvent,
+      ...patch,
+      modalContent: patch.modalContent
+        ? { ...this._pendingEvent.modalContent, ...patch.modalContent }
+        : this._pendingEvent.modalContent,
+      jumpContent: patch.jumpContent
+        ? { ...this._pendingEvent.jumpContent, ...patch.jumpContent }
+        : this._pendingEvent.jumpContent,
+      seniorContent: patch.seniorContent
+        ? { ...this._pendingEvent.seniorContent, ...patch.seniorContent }
+        : this._pendingEvent.seniorContent,
+      // audioContent 弹窗中以增量方式更新（更新 url / 各参数），走同样的浅合并逻辑
+      audioContent: patch.audioContent
+        ? { ...this._pendingEvent.audioContent, ...patch.audioContent }
+        : this._pendingEvent.audioContent
+    };
+    // questionList 单独处理：写入 seniorContent.questionList，避免落在顶层产生脏字段
+    if (patch.questionList) {
+      merged.seniorContent = {
+        ...this._pendingEvent.seniorContent,
+        questionList: [...patch.questionList]
+      };
+    }
+    this._pendingEvent = merged;
+  }
+
+  /**
+   * 确认 pendingEvent：写入 eventList 并更新场景显示
+   */
+  confirmPendingEvent() {
+    if (!this._pendingEvent) return;
+    const event = this._pendingEvent;
+    const key = this._pendingEventKey(event);
+    // previousKey：更换目标后 key 已变化，上层需删除旧位置的事件
+    this.bus?.emit('confirm-event', {
+      key,
+      event: { ...event },
+      previousKey: this._previousEventKey
+    });
+    this._pendingEvent = null;
+    this._pendingEditKey = null;
+    this._previousEventKey = null;
+    this._clearPendingPointMarker();
+    this.pickType = 0;
+  }
+
+  /**
+   * 取消 pendingEvent：清掉场景占位
+   */
+  cancelPendingEvent() {
+    this._clearPendingEvent();
+    this.pickType = 0;
+  }
+
+  _clearPendingEvent() {
+    this._pendingEvent = null;
+    this._pendingEditKey = null;
+    this._previousEventKey = null;
+    this._clearPendingPointMarker();
+  }
+
+  _clearPendingPointMarker() {
+    if (this._pendingPointMarker) {
+      this.scene.remove(this._pendingPointMarker);
+      this._pendingPointMarker = null;
+    }
+  }
+
+  /**
+   * pendingEvent 在 eventList 中的 key
+   */
+  _pendingEventKey(event) {
+    // 编辑既有事件时使用原 key 写回，避免坐标重新编码后 key 漂移
+    if (this._pendingEditKey) return this._pendingEditKey;
+    if (event.kind === 'point') {
+      const p = event.target || {};
+      return `point_${p.x.toFixed(2)}_${p.y.toFixed(2)}_${p.z.toFixed(2)}`;
+    }
+    return event.target || '';
+  }
+
+  /**
+   * 解析 point_x_y_z 形式的 key 为 { x, y, z }
+   */
+  _parsePointKey(key) {
+    try {
+      const [x, y, z] = key.substring(6).split('_').map(Number);
+      if ([x, y, z].some((v) => Number.isNaN(v))) return null;
+      return { x, y, z };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /**
+   * 创建点标记（球 + 圆环 + 竖直指示线），用于待编辑点事件占位与点事件高亮。
+   * 尺寸随模型尺度缩放、并抬升到表面之上，保证在大型场景中清晰可见。
+   */
+  _createPointMarker(point) {
+    const size = this._markerSize();
+    const lift = size * 2;
+    const group = new THREE.Group();
+    const sphere = new THREE.Mesh(
+      new THREE.SphereGeometry(size * 0.7, 16, 16),
+      new THREE.MeshBasicMaterial({ color: HIGHLIGHT_COLOR, transparent: true, opacity: 0.9 })
+    );
+    sphere.position.set(point.x, point.y + lift, point.z);
+    group.add(sphere);
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(size, size * 0.06, 8, 32),
+      new THREE.MeshBasicMaterial({ color: HIGHLIGHT_COLOR })
+    );
+    ring.position.set(point.x, point.y + lift, point.z);
+    ring.rotation.x = Math.PI / 2;
+    group.add(ring);
+    // 从表面延伸到标记的指示线
+    const line = new THREE.Mesh(
+      new THREE.CylinderGeometry(size * 0.04, size * 0.04, lift, 8),
+      new THREE.MeshBasicMaterial({ color: HIGHLIGHT_COLOR })
+    );
+    line.position.set(point.x, point.y + lift / 2, point.z);
+    group.add(line);
+    return group;
+  }
+
+  /**
+   * 点标记尺寸：随模型尺度缩放（在 _resetCamera 时缓存）
+   */
+  _markerSize() {
+    return this._markerSizeCache || 1.2;
+  }
+
+  /**
+   * 人眼高度：动态随模型尺度。
+   * 街道（真实比例 1:1）→ 约 1.7m；地形/航拍等大场景按盒对角线 0.3% 上浮。
+   */
+  getEyeHeight() {
+    const boxSize = this._modelBoxSize || 0;
+    return Math.max(CAMERA_HEIGHT, boxSize * 0.003);
+  }
+
+  _showPendingPointMarker(point) {
+    this._clearPendingPointMarker();
+    this._pendingPointMarker = this._createPointMarker(point);
+    this.scene.add(this._pendingPointMarker);
+  }
+
+  /**
+   * 高亮点事件：在场景中对应的坐标位置放置高亮标记
+   * pointKey 形如 point_x_y_z
+   */
+  setHighlightPoint(pointKey) {
+    const point = this._parsePointKey(pointKey);
+    if (!point) return;
+    // 切换为点高亮：先清除节点材质高亮与旧点标记
+    this._clearHighlight();
+    this._highlightPointMarker = this._createPointMarker(
+      new THREE.Vector3(point.x, point.y, point.z)
+    );
+    this.scene.add(this._highlightPointMarker);
+  }
+
+  _clearHighlightPointMarker() {
+    if (this._highlightPointMarker) {
+      this.scene.remove(this._highlightPointMarker);
+      this._highlightPointMarker = null;
+    }
+  }
+
+  setHighlightNode(nodeName) {
+    if (!nodeName) {
+      this._highlightNodeName = '';
+      this._clearHighlight();
+      return;
+    }
+    // 点事件 key：高亮对应坐标点
+    if (nodeName.startsWith('point_')) {
+      if (nodeName === this._highlightNodeName) return;
+      this._highlightNodeName = nodeName;
+      this.setHighlightPoint(nodeName);
+      return;
+    }
+    // 与当前高亮目标一致时跳过重建（场景点击已同步高亮，store watch 会重复触发）
+    if (nodeName === this._highlightNodeName && this._highlightOriginalMaterials.size > 0) return;
+    this._highlightNodeName = nodeName;
+    const obj = this.scene.getObjectByName(nodeName);
+    this._applyHighlight(obj ? [obj] : []);
+  }
+
+  /**
+   * 高亮指定对象：将目标节点的材质替换为高亮材质，保留原材质以便清除时恢复。
+   * 相比 overlay 覆盖层方案（每个 mesh 新建覆盖 Mesh），本方案零新增 draw call、
+   * 无几何创建，多 mesh 大模型下毫秒级完成，点击后立即生效。
+   */
+  _applyHighlight(objects) {
+    this._clearHighlight();
+    if (!objects || objects.length === 0) return;
+    objects.forEach((obj) => {
+      obj.traverse((child) => {
+        if (child.isMesh) {
+          this._highlightOriginalMaterials.set(child, child.material);
+          child.material = Array.isArray(child.material)
+            ? child.material.map((m) => this._buildHighlightMaterial(m))
+            : this._buildHighlightMaterial(child.material);
+        }
+      });
+    });
+    this._highlightNodeName = objects[0]?.name || '';
+  }
+
+  /**
+   * 生成高亮材质：克隆原材质并叠加黄色高亮，保留纹理与光影外观
+   */
+  _buildHighlightMaterial(original) {
+    const mat = original.clone();
+    if (mat.emissive) {
+      // PBR / Lambert 材质：叠加黄色自发光
+      mat.emissive = new THREE.Color(HIGHLIGHT_COLOR);
+      mat.emissiveIntensity = 0.5;
+      mat.emissiveMap = null;
+    } else {
+      // 基础材质：整体向黄色偏移
+      mat.color = new THREE.Color(HIGHLIGHT_COLOR).lerp(mat.color, 0.4);
+    }
+    return mat;
+  }
+
+  _clearHighlight() {
+    this._highlightOriginalMaterials.forEach((orig, mesh) => {
+      mesh.material = orig;
+    });
+    this._highlightOriginalMaterials.clear();
+    // 切换高亮目标时同步清理点事件标记
+    this._clearHighlightPointMarker();
+  }
+
+  setNodesVisible(hideNodes = []) {
+    if (!this.model) return;
+    this.model.traverse((obj) => {
+      obj.visible = !hideNodes.includes(obj.name);
+    });
+  }
+
+  /**
+   * 在场景中放置「摄像头」标记，表示初始视角已设置。
+   * cameraPosition 即实际相机位置：地面节点表面 + 世界 Y 人眼高度，
+   * 与预览器里相机最终落点一致，标记放在该点上，朝向模型中心表达观察方向。
+   */
+  setCameraMarker(point) {
+    if (!this._cameraMarker) {
+      // 摄像头几何体按人眼高度缩放（人眼高度随模型尺寸动态），
+      // 比抬升高度小一个量级，能直观看出「地面抬高的效果」而非穿地
+      const s = Math.max(this.getEyeHeight() * 0.5, 0.6);
+      const group = new THREE.Group();
+      // 机身
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(1.2 * s, 0.8 * s, 0.9 * s),
+        new THREE.MeshBasicMaterial({ color: 0x2b2b2b })
+      );
+      // 镜头（蓝色，朝 +z 方向，lookAt 时指向模型中心）
+      const lens = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.35 * s, 0.35 * s, 0.6 * s, 16),
+        new THREE.MeshBasicMaterial({ color: 0x4d6bfe })
+      );
+      lens.rotation.x = Math.PI / 2;
+      lens.position.z = 0.75 * s;
+      // 机身顶部取景器
+      const finder = new THREE.Mesh(
+        new THREE.BoxGeometry(0.7 * s, 0.18 * s, 0.5 * s),
+        new THREE.MeshBasicMaterial({ color: 0x1a1a1a })
+      );
+      finder.position.y = 0.49 * s;
+      // 红色警示底座，更醒目
+      const base = new THREE.Mesh(
+        new THREE.BoxGeometry(1.1 * s, 0.22 * s, 1.1 * s),
+        new THREE.MeshBasicMaterial({ color: 0xff3366 })
+      );
+      base.position.y = -0.51 * s;
+      group.add(body, lens, finder, base);
+      this._cameraMarker = group;
+      this.scene.add(group);
+    }
+    this._cameraMarker.position.set(point.x, point.y, point.z);
+    // 朝向模型中心，表达「观察方向」
+    if (this.model) {
+      const center = new THREE.Box3().setFromObject(this.model).getCenter(new THREE.Vector3());
+      this._cameraMarker.lookAt(center.x, this._cameraMarker.position.y, center.z);
+    }
+  }
+
+  clearCameraMarker() {
+    if (this._cameraMarker) {
+      this.scene.remove(this._cameraMarker);
+      this._cameraMarker = null;
+    }
+  }
+
+  _onSceneClick = (e) => {
+    // 如果发生了拖动（mousedown 到 mouseup 期间位移超阈值），忽略该次点击
+    if (this._wasDragging) {
+      this._wasDragging = false;
+      return;
+    }
+    if (!this.model) return;
+    const clickPoint = new THREE.Vector2();
+    const clickScreenX = e.clientX || (e.changedTouches && e.changedTouches[0].clientX);
+    const clickScreenY = e.clientY || (e.changedTouches && e.changedTouches[0].clientY);
+    if (clickScreenX == null || clickScreenY == null) return;
+
+    // clientX/Y 是相对视口的坐标，canvas 前有左侧面板/顶栏，必须减去容器偏移再归一化，
+    // 否则射线整体偏移，拾取点会偏离鼠标位置
+    const rect = this.container.getBoundingClientRect();
+    clickPoint.x = ((clickScreenX - rect.left) / rect.width) * 2 - 1;
+    clickPoint.y = -((clickScreenY - rect.top) / rect.height) * 2 + 1;
+    this.raycaster.setFromCamera(clickPoint, this.camera);
+    const intersects = this.raycaster.intersectObjects(this.model.children, true);
+    if (intersects.length === 0) return;
+
+    let clickObj = intersects[0].object;
+    const point = intersects[0].point;
+    // 从命中的 mesh 沿父链向上，选中「最近的有名字的节点」。
+    // 与节点列表（_buildNodeTree 只暴露命名节点）保持一致，避免选中最顶层的父分组。
+    while (clickObj !== this.model && clickObj.parent && !clickObj.name) {
+      clickObj = clickObj.parent;
+    }
+
+    if (this.pickType === 2) {
+      // 初始视角：只对「地面节点」表面拾取，避免楼顶/墙体遮挡射线导致相机被抬到半空
+      const groundName = this._currentConfig?.groundNode;
+      const groundNode = groundName ? this.scene.getObjectByName(groundName) : null;
+      const groundHits = this.raycaster.intersectObjects(
+        groundNode ? [groundNode] : this.model.children,
+        true
+      );
+      if (groundHits.length === 0) return;
+      // 沿世界 Y 抬升人眼高度（与预览漫游一致），不依赖表面法线
+      const eye = this.getEyeHeight();
+      const p = groundHits[0].point;
+      const cameraPoint = { x: p.x, y: p.y + eye, z: p.z };
+      this.bus?.emit('pick-camera', { point: cameraPoint, nodeName: groundName || clickObj.name });
+      return;
+    }
+    if (this.pickType === 3) {
+      const target = { x: point.x, y: point.y, z: point.z };
+      // 更换点事件位置：保留已编辑字段，仅更新目标
+      if (this._repickingTarget && this._pendingEvent) {
+        this._pendingEvent.target = target;
+        // 保留最初 key，更新当前 key 为新坐标（注意 _pendingEditKey 此刻仍是旧 key，须直接按 target 计算）
+        this._previousEventKey = this._previousEventKey || this._pendingEditKey;
+        this._pendingEditKey = `point_${target.x.toFixed(2)}_${target.y.toFixed(2)}_${target.z.toFixed(2)}`;
+        this._showPendingPointMarker(point);
+        this._repickingTarget = false;
+        this.pickType = 0;
+        this.bus?.emit('add-event-picked', this._pendingEventPayload());
+        return;
+      }
+      // 点事件：在点击位置放占位圆点，弹窗编辑期间不入库
+      this._pendingEvent = {
+        kind: 'point',
+        target,
+        type: 1,
+        name: '',
+        modalContent: { title: '', text: '' },
+        jumpContent: { toSceneId: '' },
+        seniorContent: { type: 0, questionList: [], audioUrl: '' },
+        audioContent: this._createDefaultAudioContent()
+      };
+      this._showPendingPointMarker(point);
+      this.bus?.emit('add-event-picked', this._pendingEventPayload());
+      return;
+    }
+    if (this.pickType === 4) {
+      // 更换节点事件目标：保留已编辑字段，仅更新目标
+      if (this._repickingTarget && this._pendingEvent) {
+        this._pendingEvent.target = clickObj.name;
+        // 保留最初 key，更新当前 key 为新节点名
+        this._previousEventKey = this._previousEventKey || this._pendingEditKey;
+        this._pendingEditKey = clickObj.name;
+        this._applyHighlight([clickObj]);
+        this._repickingTarget = false;
+        this.pickType = 0;
+        this.bus?.emit('add-event-picked', this._pendingEventPayload());
+        return;
+      }
+      // 节点事件：高亮节点作为占位，弹窗编辑期间不入库
+      this._pendingEvent = {
+        kind: 'node',
+        target: clickObj.name,
+        type: 1,
+        name: '',
+        modalContent: { title: '', text: '' },
+        jumpContent: { toSceneId: '' },
+        seniorContent: { type: 0, questionList: [], audioUrl: '' },
+        audioContent: this._createDefaultAudioContent()
+      };
+      this._applyHighlight([clickObj]);
+      this.bus?.emit('add-event-picked', this._pendingEventPayload());
+      return;
+    }
+    // 选择节点：整体高亮 + 上报事件
+    this._applyHighlight([clickObj]);
+    this.bus?.emit('select-node', clickObj.name);
+  };
+
+  // ============= 预览器交互 =============
+
+  setControllerEnable(b) {
+    if (this.controls) this.controls.enabled = !!b;
+  }
+
+  /**
+   * 通用聚焦：保持相机姿态（朝向）完全不变，只平移相机位置，
+   * 使目标点落在目标屏幕 NDC 位置。
+   *
+   * 原理：透视相机中某点的屏幕投影只取决于「相机 → 目标」的方向
+   * （同一射线上的相机位置对该点投影完全相同），与距离无关。
+   * 因此把相机沿「目标方向」平移，即可精确把目标点送到目标 NDC，
+   * 全程零旋转 → 无滚转、城市不倾斜，落点由点击瞬间状态唯一确定。
+   * @param {object} object 目标（sprite 或节点）
+   * @param {{x: number|null, y: number|null}} target NDC 目标坐标，null 表示该方向不动
+   */
+  _focusObject(object, target = {}, duration = 700) {
+    if (!object) return Promise.resolve();
+    // 动画互斥：新聚焦/还原前终止上一次相机动画
+    this._stopCameraTween();
+
+    this._focusRestoreState = {
+      position: this.camera.position.clone(),
+      quaternion: this.camera.quaternion.clone()
+    };
+    InteractSprite.freezeStick = true;
+    this.setControllerEnable(false);
+
+    // 目标世界坐标：sprite 取自身位置；节点取包围盒中心
+    const worldPos = new THREE.Vector3();
+    if (object.isSprite) {
+      object.getWorldPosition(worldPos);
+    } else {
+      new THREE.Box3().setFromObject(object).getCenter(worldPos);
+    }
+
+    const projected = worldPos.clone().project(this.camera);
+    // 无需移动（两个方向都未调整）
+    if (target.x == null && target.y == null) {
+      InteractSprite.freezeStick = false;
+      this.setControllerEnable(true);
+      return Promise.resolve();
+    }
+
+    // NDC → 相机空间目标方向（相机前方为 z = -1）
+    const halfFovV = THREE.MathUtils.degToRad(this.camera.fov * 0.5);
+    const halfFovH = Math.atan(Math.tan(halfFovV) * this.camera.aspect);
+    const targetNdcX = target.x ?? projected.x; // null → 保持当前水平位置
+    const targetNdcY = target.y ?? projected.y; // null → 保持当前垂直位置
+    const dirCam = new THREE.Vector3(
+      targetNdcX * Math.tan(halfFovH),
+      targetNdcY * Math.tan(halfFovV),
+      -1
+    ).normalize();
+
+    // 目标世界方向：相机姿态不变，仅把相机空间方向映射回世界
+    const dirWorld = dirCam.clone().applyQuaternion(this.camera.quaternion);
+
+    // 新相机位置：目标沿 dirWorld 反方向、保持与目标距离不变
+    const distance = this.camera.position.distanceTo(worldPos);
+    const goalPos = worldPos.clone().addScaledVector(dirWorld, -distance);
+
+    const startPos = this.camera.position.clone();
+    const fake = { t: 0 };
+    return new Promise((resolve) => {
+      this._cameraTween = new TWEEN.Tween(fake)
+        .to({ t: 1 }, duration)
+        .easing(TWEEN.Easing.Quartic.InOut)
+        .onUpdate(() => {
+          this.camera.position.lerpVectors(startPos, goalPos, fake.t);
+          InteractSprite.updateStick();
+        })
+        .onComplete(() => {
+          this._cameraTween = null;
+          resolve();
+        })
+        .start();
+    });
+  }
+
+  _stopCameraTween() {
+    if (this._cameraTween) {
+      this._cameraTween.stop();
+      this._cameraTween = null;
+    }
+  }
+
+  /**
+   * 弹窗事件：弹窗固定屏幕正中间，icon 按点击瞬间的原始屏幕位置
+   * 贴到弹窗对应侧边中心（原始在左半 → 弹窗左侧，右半 → 弹窗右侧），垂直居中留小间距。
+   * 侧边判定基于点击时视角，点击后结果确定，不随动画过程漂移。
+   */
+  focusObjectForModal(object) {
+    if (!object) return;
+    const worldPos = new THREE.Vector3();
+    if (object.isSprite) {
+      object.getWorldPosition(worldPos);
+    } else {
+      new THREE.Box3().setFromObject(object).getCenter(worldPos);
+    }
+    const ndc = worldPos.clone().project(this.camera);
+    // 弹窗宽度与 Preview.vue .card 保持一致（520px，上限 90vw），icon 紧贴弹窗侧边中心
+    const cardWidth = Math.min(520, this.container.offsetWidth * 0.9);
+    const gap = 16;
+    const targetNdcX = (cardWidth + 2 * gap) / this.container.offsetWidth;
+    const side = ndc.x >= 0 ? 1 : -1;
+    this._focusObject(object, { x: side * targetNdcX, y: 0 });
+  }
+
+  /**
+   * 目标世界坐标 → 屏幕像素坐标（相对容器左上角）
+   */
+  getObjectScreenPos(object) {
+    if (!object) return null;
+    const worldPos = new THREE.Vector3();
+    if (object.isSprite) {
+      object.getWorldPosition(worldPos);
+    } else {
+      new THREE.Box3().setFromObject(object).getCenter(worldPos);
+    }
+    const ndc = worldPos.clone().project(this.camera);
+    return {
+      x: ((ndc.x + 1) / 2) * this.container.offsetWidth,
+      y: ((1 - ndc.y) / 2) * this.container.offsetHeight
+    };
+  }
+
+  /**
+   * 问答事件：icon 尽量不移动。仅当垂直方向空间不足（太靠上/下）时
+   * 旋转相机使 icon 垂直居中，留出问题列表空间。
+   * @returns {Promise<{x, y}>} 调整完成后 icon 的最终屏幕坐标
+   */
+  async prepareQuestionList(object, rect) {
+    if (!object) return null;
+    const pos = this.getObjectScreenPos(object);
+    const margin = Math.min(rect.height * 0.2, 160);
+    if (pos.y < margin || pos.y > rect.height - margin) {
+      await this._focusObject(object, { x: null, y: 0 });
+    }
+    return this.getObjectScreenPos(object);
+  }
+
+  /**
+   * 还原相机到聚焦前状态，并解除 icon 冻结、恢复控制器
+   */
+  restoreCamera() {
+    const state = this._focusRestoreState;
+    if (!state) return;
+    // 还原动画也纳入互斥：快速连点时避免与新聚焦动画打架
+    this._stopCameraTween();
+    const startPos = this.camera.position.clone();
+    const startQuat = this.camera.quaternion.clone();
+    const fake = { t: 0 };
+    this._cameraTween = new TWEEN.Tween(fake)
+      .to({ t: 1 }, 500)
+      .easing(TWEEN.Easing.Quartic.InOut)
+      .onUpdate(() => {
+        this.camera.position.lerpVectors(startPos, state.position, fake.t);
+        this.camera.quaternion.slerpQuaternions(startQuat, state.quaternion, fake.t);
+        InteractSprite.updateStick();
+      })
+      .onComplete(() => {
+        this._cameraTween = null;
+        this.camera.position.copy(state.position);
+        this.camera.quaternion.copy(state.quaternion);
+        this._focusRestoreState = null;
+        InteractSprite.freezeStick = false;
+        this.setControllerEnable(true);
+        InteractSprite.updateStick();
+      })
+      .start();
+  }
+
+  getTriggerObject(nodeName) {
+    return this.name2TriggerNode.get(nodeName);
+  }
+
+  /**
+   * 通过射线检测模拟点击（预览器用）。
+   * 返回 { sprite, node }：sprite 命中时优先用 sprite（即使模型被建筑遮挡也能命中），
+   * 否则沿父链查找带事件的节点。
+   */
+  pickNodeByScreenPoint(x, y) {
+    if (!this.scene) return null;
+    const clickPoint = new THREE.Vector2();
+    clickPoint.x = (x / this.container.offsetWidth) * 2 - 1;
+    clickPoint.y = -(y / this.container.offsetHeight) * 2 + 1;
+    this.raycaster.setFromCamera(clickPoint, this.camera);
+
+    // 1) sprite 优先：交互精灵不会被建筑遮挡（sprite 后渲染，拾取也单独跑一遍）
+    for (const sprite of this.name2TriggerNode.values()) {
+      if (!sprite.isSprite) continue;
+      const spriteHits = this.raycaster.intersectObject(sprite, false);
+      if (spriteHits.length > 0 && this._hasEvent(sprite.userData)) {
+        return { sprite, node: sprite };
+      }
+    }
+
+    // 2) 回落到模型节点
+    const intersects = this.raycaster.intersectObject(this.scene, true);
+    if (intersects.length === 0) return null;
+    let clickObj = intersects[0].object;
+    while (clickObj && clickObj !== this.scene) {
+      if (clickObj !== this.groundObj && this._hasEvent(clickObj.userData)) {
+        return { sprite: null, node: clickObj };
+      }
+      clickObj = clickObj.parent;
+    }
+    return null;
+  }
+
+  _hasEvent(userData = {}) {
+    const { jumpContent, seniorContent, modalContent } = userData;
+    return Boolean(
+      (modalContent && (modalContent.text || modalContent.title)) ||
+      (jumpContent && jumpContent.toSceneId) ||
+      (seniorContent && seniorContent.questionList && seniorContent.questionList.length)
+    );
+  }
+
+  // ============= 灯光/色调控制 =============
+
+  updateToneMapping(toneMapping) {
+    this.renderer.toneMapping = toneMapping;
+  }
+
+  updateToneMappingExposure(value) {
+    this.renderer.toneMappingExposure = value;
+  }
+
+  updateAmbient(color, intensity) {
+    this.ambientLight.color = new THREE.Color(color);
+    this.ambientLight.intensity = intensity;
+  }
+
+  updateDirect(color, intensity) {
+    this.directLight.color = new THREE.Color(color);
+    this.directLight.intensity = intensity;
+  }
+
+  toggleLight(open) {
+    const visible = !!open;
+    this.ambientLight.visible = visible;
+    this.directLight.visible = visible;
+  }
+
+  // ============= 渲染循环 =============
+
+  _animate = () => {
+    if (this.mode === 'preview') {
+      TWEEN.update();
+      InteractSprite.updateStick();
+    }
+    this.renderer.render(this.scene, this.camera);
+    this.animationId = requestAnimationFrame(this._animate);
+  };
+
+  start() {
+    if (!this.animationId) this._animate();
+  }
+
+  // ============= 销毁 =============
+
+  dispose() {
+    // 令牌自增：使所有在途的模型 / HDR 加载结果作废
+    this._loadToken++;
+    this._hdrToken++;
+    cancelAnimationFrame(this.animationId);
+    this.animationId = 0;
+    window.removeEventListener('resize', this._onResize);
+    this.renderer.domElement.removeEventListener('mousedown', this._onPointerDown);
+    this.renderer.domElement.removeEventListener('mouseup', this._onPointerUp);
+    this.renderer.domElement.removeEventListener('click', this._onSceneClick);
+    this.renderer.domElement.removeEventListener('touchstart', this._onPointerDown);
+    this.renderer.domElement.removeEventListener('touchend', this._onPointerUp);
+    this._clearScene();
+    if (this.controls) this.controls.removeEvents?.();
+    this.renderer.dispose();
+    THREE.Cache.clear();
+  }
+}

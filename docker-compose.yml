@@ -1,0 +1,21 @@
+services:
+  spaceroam:
+    build: .
+    container_name: spaceroam
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3001}:3001"
+    environment:
+      PORT: 3001
+      # 生产环境务必在 .env 中配置随机长字符串
+      JWT_SECRET: ${JWT_SECRET:-spaceroam-dev-secret-change-me}
+      # 管理员用户名（逗号分隔多个）：可创建 / 编辑「内置展示」项目
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      # 容器内数据路径：宿主机 ./data/* 通过 volume 挂载
+      DATA_DIR: /data/db
+      UPLOAD_DIR: /data/uploads
+      PUBLISHED_DIR: /data/published
+    volumes:
+      - ./data/db:/data/db
+      - ./data/uploads:/data/uploads
+      - ./data/published:/data/published

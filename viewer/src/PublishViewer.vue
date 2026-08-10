@@ -1,0 +1,504 @@
+<template>
+  <div class="publish-viewer">
+    <SceneViewer
+      ref="viewerRef"
+      mode="preview"
+      @load-progress="handleLoadProgress"
+      @ready="handleEngineReady"
+    />
+
+    <!-- 顶部信息 -->
+    <div class="topbar">
+      <div class="info">
+        <span class="city">{{ currentCity?.name }}</span>
+        <span class="sep">/</span>
+        <span class="scene">{{ currentScene.name }}</span>
+      </div>
+    </div>
+
+    <!-- 弹窗（与问答面板共享遮罩与居中样式） -->
+    <transition name="fade">
+      <div v-if="modal.text || modal.title" class="modal-mask" @click.self="closeModal">
+        <div class="modal-card">
+          <div v-if="modal.title" class="modal-card-title">{{ modal.title }}</div>
+          <div class="modal-card-content" v-html="modal.text"></div>
+          <div class="modal-card-actions">
+            <button class="btn-text" @click="closeModal">关闭</button>
+          </div>
+        </div>
+      </div>
+    </transition>
+
+    <!-- 问答面板：居中展示，问题-答案成对 -->
+    <transition name="fade">
+      <div v-if="questionInfo.show" class="modal-mask" @click.self="closeModal">
+        <div class="modal-card q-panel" @click.stop>
+          <div class="modal-card-header">
+            <span class="modal-card-title">问答</span>
+            <button class="btn-text" @click="closeModal">关闭</button>
+          </div>
+          <div class="q-panel-body">
+            <div v-for="(item, idx) in questionInfo.question" :key="idx" class="q-pair">
+              <div class="q-pair-q">
+                <span class="q-pair-tag">问</span>
+                <span class="q-pair-text">{{ item.text }}</span>
+              </div>
+              <div class="q-pair-a">
+                <span class="q-pair-tag a">答</span>
+                <span class="q-pair-text">{{ item.answer || '暂无答案' }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </transition>
+
+    <!-- 场景切换 -->
+    <div v-if="currentCityScenes.length > 1" class="scene-switch">
+      <button class="switch-btn" @click="handleSwitchScene">
+        <span>{{ currentSceneIndex + 1 }} / {{ currentCityScenes.length }}</span>
+        <span class="switch-name">{{ currentScene.name }}</span>
+      </button>
+    </div>
+
+    <!-- 加载 -->
+    <transition name="fade">
+      <div v-if="loading" class="loading">
+        <div class="spinner"></div>
+        <div class="loading-text">{{ loadingText }}</div>
+      </div>
+    </transition>
+
+    <!-- 加载失败（snapshot.json 缺失或结构异常） -->
+    <div v-if="error" class="error">{{ error }}</div>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
+import SceneViewer from '@/components/SceneViewer.vue';
+
+// 独立 viewer：所有状态本地维护，数据来自 ./snapshot.json，不依赖任何后端接口
+const snapshot = ref(null);
+const currentCityId = ref('');
+const currentSceneId = ref('');
+const error = ref('');
+
+const viewerRef = ref(null);
+let engine = null;
+
+const modal = ref({ text: '', title: '' });
+const currentQuestionIndex = ref(-1);
+const questionInfo = ref({ question: [], show: false });
+
+const loading = ref(false);
+const loadingText = ref('城市构建中');
+
+const currentCityScenes = computed(() => {
+  const sceneConfig = snapshot.value?.sceneConfig || {};
+  return Object.entries(sceneConfig)
+    .filter(([id]) => id.startsWith(currentCityId.value))
+    .map(([sceneId, cfg]) => ({ sceneId, ...cfg }));
+});
+
+const currentScene = computed(
+  () => snapshot.value?.sceneConfig?.[currentSceneId.value] || {}
+);
+
+const currentCity = computed(() =>
+  (snapshot.value?.cities || []).find((c) => c.id === currentCityId.value)
+);
+
+const currentSceneIndex = computed(() =>
+  currentCityScenes.value.findIndex((s) => s.sceneId === currentSceneId.value)
+);
+
+const isModalOpen = computed(
+  () => !!(modal.value.text || modal.value.title) || questionInfo.value.show
+);
+
+// 弹窗打开时禁用场景控制器，关闭后恢复
+watch(isModalOpen, (open) => {
+  viewerRef.value?.setControllerEnable?.(!open);
+});
+
+onMounted(async () => {
+  window.addEventListener('click', handleClick);
+  // 任意首次手势（按方向键 / 移动鼠标）也可触发音频解锁，覆盖进来先走再点的场景
+  const unlockOnGesture = () => {
+    viewerRef.value?.unlockAudio?.();
+  };
+  window.addEventListener('keydown', unlockOnGesture, { once: true });
+  window.addEventListener('mousemove', unlockOnGesture, { once: true });
+  try {
+    const res = await fetch('./snapshot.json', { cache: 'no-cache' });
+    if (!res.ok) throw new Error(`快照加载失败（${res.status}）`);
+    const data = await res.json();
+    if (!data?.cities?.length || !data.sceneConfig) {
+      throw new Error('快照数据格式异常');
+    }
+    snapshot.value = data;
+    currentCityId.value =
+      data.currentCityId || data.cities[0]?.id || '';
+    const cityScenes = Object.keys(data.sceneConfig).filter((id) =>
+      id.startsWith(currentCityId.value)
+    );
+    currentSceneId.value =
+      data.currentSceneId && cityScenes.includes(data.currentSceneId)
+        ? data.currentSceneId
+        : cityScenes[0] || '';
+    document.title = currentCity.value?.name
+      ? `${currentCity.value.name} · SpaceRoam`
+      : 'SpaceRoam';
+    if (engine) loadScene();
+  } catch (e) {
+    error.value = e.message || '作品加载失败';
+  }
+});
+
+onUnmounted(() => {
+  window.removeEventListener('click', handleClick);
+});
+
+const handleEngineReady = (e) => {
+  engine = e;
+  if (currentSceneId.value) loadScene();
+};
+
+const loadScene = async () => {
+  if (!engine) return;
+  const cfg = currentScene.value;
+  if (!cfg || !cfg.sceneId) return;
+  if (cfg.sceneId === engine.lastSceneId) return; // 同一场景已加载，跳过
+  loading.value = true;
+  resetModal();
+  try {
+    await engine.setSceneConfig(cfg);
+  } finally {
+    setTimeout(() => (loading.value = false), 200);
+  }
+};
+
+// 场景切换（场景选择 / 跳转事件）：整体重建场景
+watch(currentSceneId, () => engine && loadScene());
+
+const handleClick = (e) => {
+  if (!engine) return;
+  if (e.target.closest('.topbar, .scene-switch, .modal-mask, .loading')) return;
+  // 首次点击：尝试解锁音频（autoplay 限制需要用户交互后才会生效）
+  viewerRef.value?.unlockAudio?.();
+  const hit = viewerRef.value?.pickNode?.(e.clientX, e.clientY);
+  if (hit) handleNodeClick(hit, e);
+};
+
+const handleNodeClick = (hit) => {
+  const target = hit.sprite || hit.node;
+  const { jumpContent, seniorContent, modalContent } = target.userData || {};
+  const isModal = modalContent && (modalContent.text || modalContent.title);
+  const isSenior = seniorContent?.questionList?.length;
+  const isJump = jumpContent?.toSceneId;
+  // 弹窗：icon 固定移到屏幕左侧（弹窗居中）；问答：icon 尽量不动，列表在 icon 周围散开
+  if (isModal) viewerRef.value?.focusObjectForModal?.(target);
+  if (isModal) triggerModal(modalContent);
+  if (isJump) triggerJump(jumpContent.toSceneId);
+  if (isSenior) triggerQuestion(seniorContent.questionList, target);
+};
+
+const triggerModal = (content) => {
+  resetModal();
+  modal.value = content;
+};
+
+const triggerJump = (sceneId) => {
+  if (snapshot.value?.sceneConfig?.[sceneId]) currentSceneId.value = sceneId;
+};
+
+const triggerQuestion = (question, target) => {
+  resetModal();
+  // 与弹窗一致：把 icon 聚焦到屏幕中央
+  if (target) viewerRef.value?.focusObjectForModal?.(target);
+  questionInfo.value = {
+    question: question.map((q) => ({ ...q, answer: q.answer || '暂无答案' })),
+    show: true,
+    position: null
+  };
+  currentQuestionIndex.value = 0;
+};
+
+const closeModal = () => {
+  modal.value = { text: '', title: '' };
+  currentQuestionIndex.value = -1;
+  questionInfo.value = { question: [], show: false };
+  // 关闭弹窗/答案后还原镜头
+  viewerRef.value?.restoreCamera?.();
+};
+
+const resetModal = () => {
+  modal.value = { text: '', title: '' };
+  currentQuestionIndex.value = -1;
+  questionInfo.value = { question: [], show: false, position: null };
+};
+
+const handleSwitchScene = () => {
+  const scenes = currentCityScenes.value;
+  const next = (currentSceneIndex.value + 1) % scenes.length;
+  currentSceneId.value = scenes[next].sceneId;
+};
+
+const handleLoadProgress = (d) => {
+  if (d.total > 0) {
+    loadingText.value = `城市构建中 ${Math.round((d.loaded / d.total) * 100)}%`;
+  }
+};
+</script>
+
+<style lang="scss" scoped>
+.publish-viewer {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  background: #000;
+  overflow: hidden;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  color: #fff;
+}
+
+.topbar {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+  pointer-events: none;
+
+  > * { pointer-events: auto; }
+}
+
+.info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  font-size: 13px;
+  backdrop-filter: blur(8px);
+
+  .city { color: #fff; }
+  .sep { color: rgba(255, 255, 255, 0.4); }
+  .scene { color: rgba(255, 255, 255, 0.7); }
+}
+
+.scene-switch {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+}
+
+.switch-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 18px;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  color: #fff;
+  cursor: pointer;
+  font-family: inherit;
+  backdrop-filter: blur(8px);
+  transition: background 0.15s;
+
+  span:first-child {
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    color: rgba(255, 255, 255, 0.5);
+  }
+
+  .switch-name {
+    font-size: 13px;
+  }
+
+  &:hover { background: rgba(0, 0, 0, 0.7); }
+}
+
+.modal-mask {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+
+.modal-card {
+  width: 520px;
+  max-width: 90vw;
+  max-height: 80vh;
+  background: #fff;
+  color: #1a1a1a;
+  border-radius: 8px;
+  padding: 24px 28px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+  display: flex;
+  flex-direction: column;
+  pointer-events: auto;
+}
+
+.modal-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.modal-card-title {
+  font-size: 18px;
+  font-weight: 500;
+  color: #1a1a1a;
+}
+
+.modal-card-content {
+  flex: 1;
+  overflow-y: auto;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #444;
+
+  :deep(p) { margin-bottom: 10px; }
+  :deep(b) { color: #1a1a1a; font-weight: 600; }
+}
+
+.modal-card-actions {
+  margin-top: 20px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.btn-text {
+  background: none;
+  border: none;
+  color: #1a1a1a;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 6px 12px;
+  font-family: inherit;
+
+  &:hover { color: #4948ff; }
+}
+
+// 问答面板：复用 modal-card 的居中容器，仅覆盖内容布局
+.q-panel {
+  width: 460px;
+}
+
+.q-panel-body {
+  padding: 8px 4px 4px;
+  overflow-y: auto;
+  max-height: 60vh;
+}
+
+.q-pair {
+  padding: 10px 0;
+  border-bottom: 1px dashed rgba(0, 0, 0, 0.08);
+
+  &:last-child { border-bottom: none; }
+}
+
+.q-pair-q,
+.q-pair-a {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.q-pair-a {
+  margin-top: 6px;
+  color: #333;
+}
+
+.q-pair-tag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  font-size: 11px;
+  border-radius: 4px;
+  background: #1a1a1a;
+  color: #fff;
+
+  &.a {
+    background: #4948ff;
+  }
+}
+
+.q-pair-text {
+  flex: 1;
+  word-break: break-word;
+}
+
+.loading {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.8);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  z-index: 200;
+}
+
+.spinner {
+  width: 28px;
+  height: 28px;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.loading-text {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 300;
+  background: rgba(0, 0, 0, 0.85);
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 14px;
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.2s;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+</style>
