@@ -17,6 +17,8 @@ db.exec(`
     username TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
     is_admin INTEGER NOT NULL DEFAULT 0,
+    reset_token TEXT,
+    reset_expires TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -43,6 +45,8 @@ db.exec(`
 // 旧库升级：补 is_admin / is_featured 列（CREATE TABLE IF NOT EXISTS 不会改已存在表）
 const userCols = db.prepare(`PRAGMA table_info(users)`).all().map((c) => c.name);
 if (!userCols.includes('is_admin')) db.exec(`ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0`);
+if (!userCols.includes('reset_token')) db.exec(`ALTER TABLE users ADD COLUMN reset_token TEXT`);
+if (!userCols.includes('reset_expires')) db.exec(`ALTER TABLE users ADD COLUMN reset_expires TEXT`);
 const wsCols = db.prepare(`PRAGMA table_info(workspaces)`).all().map((c) => c.name);
 if (!wsCols.includes('is_featured')) db.exec(`ALTER TABLE workspaces ADD COLUMN is_featured INTEGER NOT NULL DEFAULT 0`);
 

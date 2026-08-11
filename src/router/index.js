@@ -15,6 +15,12 @@ const routes = [
     meta: { title: '登录' }
   },
   {
+    path: '/reset',
+    name: 'Reset',
+    component: () => import('@/views/Reset.vue'),
+    meta: { title: '重置密码' }
+  },
+  {
     path: '/editor/:id',
     name: 'Editor',
     component: () => import('@/views/Editor.vue'),
@@ -37,6 +43,12 @@ const routes = [
     name: 'About',
     component: () => import('@/views/About.vue'),
     meta: { title: '项目介绍' }
+  },
+  {
+    path: '/admin/users',
+    name: 'UserManage',
+    component: () => import('@/views/UserManage.vue'),
+    meta: { title: '用户管理' }
   }
 ];
 

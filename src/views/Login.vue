@@ -42,8 +42,19 @@
             v-model="password"
             class="input"
             type="password"
-            :placeholder="mode === 'register' ? '至少 6 位' : '请输入密码'"
-            autocomplete="current-password"
+            :placeholder="mode === 'register' ? '至少 8 位，含字母与数字' : '请输入密码'"
+            :autocomplete="mode === 'register' ? 'new-password' : 'current-password'"
+          />
+        </label>
+
+        <label v-if="mode === 'register'" class="field">
+          <span class="field-label">确认密码</span>
+          <input
+            v-model="confirm"
+            class="input"
+            type="password"
+            placeholder="再次输入密码"
+            autocomplete="new-password"
           />
         </label>
 
@@ -60,6 +71,16 @@
           {{ mode === 'login' ? '立即注册' : '去登录' }}
         </a>
       </p>
+      <p v-if="mode === 'login'" class="hint">
+        忘记密码？
+        <a class="switch-link" @click="qrVisible = !qrVisible">扫码联系管理员</a>
+      </p>
+      <transition name="fade">
+        <div v-if="mode === 'login' && qrVisible" class="qr-panel">
+          <img :src="'/static/wechat-qr.png'" alt="管理员微信二维码" />
+          <p>扫码添加管理员微信<br />重置密码 · 合作咨询</p>
+        </div>
+      </transition>
     </div>
   </div>
 </template>
@@ -68,12 +89,15 @@
 import { ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/auth';
+import { passwordError } from '@/utils/password';
 
 const mode = ref('login');
 const username = ref('');
 const password = ref('');
+const confirm = ref('');
 const loading = ref(false);
 const error = ref('');
+const qrVisible = ref(false);
 
 const authStore = useAuthStore();
 const route = useRoute();
@@ -82,6 +106,7 @@ const router = useRouter();
 const switchMode = (m) => {
   mode.value = m;
   error.value = '';
+  confirm.value = '';
 };
 
 const submit = async () => {
@@ -92,6 +117,17 @@ const submit = async () => {
   if (!password.value) {
     error.value = '请输入密码';
     return;
+  }
+  if (mode.value === 'register') {
+    const msg = passwordError(password.value);
+    if (msg) {
+      error.value = msg;
+      return;
+    }
+    if (password.value !== confirm.value) {
+      error.value = '两次输入的密码不一致';
+      return;
+    }
   }
   loading.value = true;
   error.value = '';
@@ -266,6 +302,40 @@ const submit = async () => {
   text-align: center;
   font-size: 12px;
   color: rgba(230, 237, 247, 0.45);
+}
+
+.qr-panel {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  text-align: center;
+
+  img {
+    width: 132px;
+    height: 132px;
+    border-radius: 6px;
+    display: block;
+    margin: 0 auto;
+  }
+
+  p {
+    margin-top: 10px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: rgba(230, 237, 247, 0.55);
+  }
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.18s;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
 }
 
 .switch-link {

@@ -36,6 +36,7 @@
                     </div>
                   </div>
                   <div class="dropdown-divider"></div>
+                  <router-link v-if="authStore.isAdmin" to="/admin/users" class="dropdown-action primary">用户管理</router-link>
                   <a class="dropdown-action" @click="handleLogout">退出登录</a>
                 </div>
               </transition>
@@ -179,7 +180,15 @@
     <footer class="footer">
       <div class="footer-inner">
         <span>© SpaceRoam</span>
-        <span>个人作品</span>
+        <div class="footer-right">
+          <span class="footer-link" @click="qrVisible = !qrVisible">联系管理员</span>
+          <transition name="fade">
+            <div v-if="qrVisible" class="footer-qr">
+              <img :src="'/static/wechat-qr.png'" alt="管理员微信二维码" />
+              <p>扫码添加微信<br />密码重置 · 合作咨询</p>
+            </div>
+          </transition>
+        </div>
       </div>
     </footer>
   </div>
@@ -196,6 +205,7 @@ const authStore = useAuthStore();
 const workspaces = ref([]);
 const featured = ref([]);
 const userMenuOpen = ref(false);
+const qrVisible = ref(false);
 
 // 内置项目统计（来自公开接口，未登录也能看到）
 const totalScenes = computed(() =>
@@ -480,6 +490,15 @@ const handleLogout = () => {
 
   &:hover {
     background: rgba(248, 113, 113, 0.1);
+  }
+
+  &.primary {
+    color: rgba(230, 237, 247, 0.8);
+
+    &:hover {
+      background: rgba(34, 211, 238, 0.1);
+      color: #22d3ee;
+    }
   }
 }
 
@@ -872,6 +891,60 @@ const handleLogout = () => {
   justify-content: space-between;
   font-size: 12px;
   color: rgba(230, 237, 247, 0.4);
+}
+
+.footer-right {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.footer-link {
+  cursor: pointer;
+  color: rgba(230, 237, 247, 0.55);
+  transition: color 0.15s;
+
+  &:hover {
+    color: #22d3ee;
+  }
+}
+
+.footer-qr {
+  position: absolute;
+  right: 0;
+  bottom: 36px;
+  padding: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: rgba(15, 22, 41, 0.96);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+  text-align: center;
+
+  img {
+    width: 128px;
+    height: 128px;
+    border-radius: 6px;
+    display: block;
+  }
+
+  p {
+    margin-top: 8px;
+    font-size: 11px;
+    line-height: 1.6;
+    color: rgba(230, 237, 247, 0.55);
+    white-space: nowrap;
+  }
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.18s;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
 }
 
 @media (max-width: 768px) {

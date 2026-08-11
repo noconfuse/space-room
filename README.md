@@ -2,7 +2,23 @@
 
 面向城市、工厂等三维模型的第一人称沉浸式漫游空间：配置生成、事件绑定、发布部署。
 
-## 启动
+## 部署（Docker，生产）
+
+```bash
+# 1. 配置环境变量（PORT / JWT_SECRET / ADMIN_USERNAME）
+#    JWT_SECRET 务必改为随机长字符串，ADMIN_USERNAME 为可管理「内置展示」的管理员账号
+cp .env.example .env
+
+# 2. 构建并启动
+docker compose up -d --build
+```
+
+- 访问 `http://localhost:<PORT>`（默认 3001），API 与前端静态资源由同一容器提供
+- 数据持久化：SQLite 数据库、模型上传、发布产物分别挂载在宿主机 `./data/{db,uploads,published}/`
+- 常用命令：`docker compose logs -f` 查看日志，`docker compose down` 停止
+- 前端产物在 Dockerfile 构建阶段生成（`npm run build` + `npm run build:publish`），无需本地构建
+
+## 本地开发
 
 ```bash
 npm install
@@ -28,13 +44,15 @@ npm run dev:all
 - `/editor/:id` — 场景编辑器（`demo_` 前缀为示例，可免登录；其余为云端工作空间，需登录）
 - `/preview/:id` — 第一人称预览
 - `/about` — 项目介绍
+- `/pub/<slug>/` — 已发布作品的公开访问链接（免登录，独立静态产物）
 
 ## 后端
 
-`server/` 目录，Express + SQLite（`server/data/spaceroam.db`，自动创建）。
+`server/` 目录，Express + SQLite。数据目录由 `DATA_DIR` 控制：本地开发默认 `server/data/spaceroam.db`，Docker 部署时挂载到 `./data/db`。
 
 | 接口 | 说明 |
 | --- | --- |
+| `GET /api/health` | 健康检查 |
 | `POST /api/auth/register` | 注册，返回 JWT |
 | `POST /api/auth/login` | 登录，返回 JWT |
 | `GET /api/auth/me` | 当前用户（需鉴权） |
@@ -43,8 +61,16 @@ npm run dev:all
 | `GET /api/workspaces/:id` | 工作空间详情 + 配置数据（需鉴权） |
 | `PUT /api/workspaces/:id` | 保存配置数据到云端（需鉴权） |
 | `DELETE /api/workspaces/:id` | 删除工作空间（需鉴权） |
+| `POST /api/upload/model` | 上传模型（.glb/.gltf/.fbx/.obj 或 .zip，需鉴权） |
+| `POST /api/upload/hdr` | 上传环境贴图（.hdr，需鉴权） |
+| `POST /api/upload/audio` | 上传音频事件源（.mp3/.wav/.ogg，需鉴权） |
+| `POST /api/workspaces/:id/publish` | 发布 / 重新发布到 `/pub/<slug>/`（需鉴权） |
+| `GET /api/workspaces/:id/publish` | 查询发布状态（需鉴权） |
+| `DELETE /api/workspaces/:id/publish` | 下线已发布作品（需鉴权） |
+| `POST /api/workspaces/:id/publish/restore` | 线上版本恢复到本地草稿（需鉴权） |
+| `GET /api/public/:slug` | 按 slug 取发布快照（公开） |
 
-鉴权：`Authorization: Bearer <token>`，JWT 有效期 7 天。
+鉴权：`Authorization: Bearer <token>`，JWT 有效期 7 天。密钥通过环境变量 `JWT_SECRET` 配置。
 
 开发环境前端通过 Vite 代理将 `/api` 转发到 `http://localhost:3001`。
 
@@ -59,6 +85,7 @@ src/
 ├── store/      Pinia 状态（场景 + 认证）
 ├── api/        HTTP 客户端与接口封装
 └── router/
+data/           Docker 部署时的持久化数据（db / uploads / published）
 ```
 
 ## 自定义示例场景
