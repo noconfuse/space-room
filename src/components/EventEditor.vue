@@ -1,8 +1,12 @@
 <template>
   <transition name="dialog">
     <div v-if="visible" class="dialog-mask" @click.self="close">
-      <div class="dialog">
-        <div class="dialog-head">
+      <div
+        ref="dialogEl"
+        class="dialog"
+        :style="{ transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)` }"
+      >
+        <div class="dialog-head" @mousedown.prevent="startDrag">
           <span class="dialog-title">事件编辑</span>
           <button class="close" @click="close">×</button>
         </div>
@@ -166,34 +170,39 @@
                 <div class="param-grid">
                   <div class="param">
                     <div class="param-row">
-                      <span class="param-label">最大半径（米）</span>
-                      <span class="param-val">{{ event.audioContent.maxDistance }}</span>
+                      <span class="param-label">音频覆盖范围（拖动两端）</span>
+                      <span class="param-val">
+                        <span class="v-ref">满音 {{ event.audioContent.refDistance }}m</span>
+                        <span class="v-max">至 {{ event.audioContent.maxDistance }}m</span>
+                      </span>
                     </div>
-                    <input
-                      type="range"
-                      min="1"
-                      max="200"
-                      step="1"
-                      :value="event.audioContent.maxDistance"
-                      @input="(e) => updateAudio('maxDistance', Number(e.target.value))"
-                    />
-                    <div class="param-tip">超出此距离听不见；越大覆盖越广</div>
-                  </div>
-
-                  <div class="param">
-                    <div class="param-row">
-                      <span class="param-label">参考距离（米）</span>
-                      <span class="param-val">{{ event.audioContent.refDistance }}</span>
+                    <div class="dual-range">
+                      <div class="dual-track" :style="dualRangeTrackStyle"></div>
+                      <input
+                        type="range"
+                        class="dual-input dual-max"
+                        min="1"
+                        :max="audioMaxRange"
+                        step="1"
+                        :value="event.audioContent.maxDistance"
+                        @input="onMaxDistance(Number($event.target.value))"
+                      />
+                      <input
+                        type="range"
+                        class="dual-input dual-ref"
+                        min="1"
+                        :max="audioMaxRange"
+                        step="1"
+                        :value="Math.min(event.audioContent.refDistance, event.audioContent.maxDistance - 1)"
+                        @input="onRefDistance(Number($event.target.value))"
+                      />
                     </div>
-                    <input
-                      type="range"
-                      min="0.1"
-                      max="20"
-                      step="0.1"
-                      :value="event.audioContent.refDistance"
-                      @input="(e) => updateAudio('refDistance', Number(e.target.value))"
-                    />
-                    <div class="param-tip">距离此值时保持原始音量；越小声音越近</div>
+                    <div class="dual-legend">
+                      <span class="g">● 满音量</span>
+                      <span class="o">● 衰减区</span>
+                      <span class="r">● 最大半径（外端）</span>
+                    </div>
+                    <div class="audio-scale-info">模型对角线 ≈ {{ modelSizeInfo }}m · 覆盖上限 {{ audioMaxRange }}m</div>
                   </div>
 
                   <div class="param">
@@ -211,21 +220,10 @@
                     />
                     <div class="param-tip">越大声音衰减越快；0 = 不衰减（按最大半径切断）</div>
                   </div>
-
-                  <div class="param">
-                    <div class="param-row">
-                      <span class="param-label">音量</span>
-                      <span class="param-val">{{ event.audioContent.volume.toFixed(2) }}</span>
-                    </div>
-                    <input
-                      type="range"
-                      min="0"
-                      max="1"
-                      step="0.05"
-                      :value="event.audioContent.volume"
-                      @input="(e) => updateAudio('volume', Number(e.target.value))"
-                    />
-                  </div>
+                </div>
+                <div class="range-legend">
+                  <span><i class="dot max"></i>红圈/红面 = 最大半径（超出此距离则完全无声）</span>
+                  <span><i class="dot ref"></i>绿圈 = 参考距离（圈内音量不减，圈外到红圈之间按衰减系数逐渐变弱）</span>
                 </div>
               </div>
 
@@ -264,7 +262,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, reactive, watch, onMounted } from 'vue';
 import { useSceneStore } from '@/store/scene';
 import { dialog } from '@/utils/dialog';
 import {
@@ -285,9 +283,61 @@ const sceneStore = useSceneStore();
 // bus 通过 prop 传入，可能在组件创建后才由 Editor 赋值，必须用 computed 保持响应式
 const bus = computed(() => props.bus);
 
+// 弹窗拖拽偏移量（标题栏可拖动移动弹窗，避免遮挡场景）
+const dialogEl = ref(null);
+const dragOffset = reactive({ x: 0, y: 0 });
+let _dragging = false;
+let _dragStartX = 0;
+let _dragStartY = 0;
+let _dragOffX = 0;
+let _dragOffY = 0;
+
+const startDrag = (e) => {
+  _dragging = true;
+  _dragStartX = e.clientX;
+  _dragStartY = e.clientY;
+  _dragOffX = dragOffset.x;
+  _dragOffY = dragOffset.y;
+  document.addEventListener('mousemove', onDragMove);
+  document.addEventListener('mouseup', stopDrag);
+};
+
+const onDragMove = (e) => {
+  if (!_dragging) return;
+  // 限制弹窗不超出视口：以未变换的布局尺寸为准，把偏移夹在居中基准两侧
+  const w = dialogEl.value ? dialogEl.value.offsetWidth : 540;
+  const h = dialogEl.value ? dialogEl.value.offsetHeight : 480;
+  const maxX = Math.max(0, (window.innerWidth - w) / 2);
+  const maxY = Math.max(0, (window.innerHeight - h) / 2);
+  dragOffset.x = Math.min(maxX, Math.max(-maxX, _dragOffX + (e.clientX - _dragStartX)));
+  dragOffset.y = Math.min(maxY, Math.max(-maxY, _dragOffY + (e.clientY - _dragStartY)));
+};
+
+const stopDrag = () => {
+  _dragging = false;
+  document.removeEventListener('mousemove', onDragMove);
+  document.removeEventListener('mouseup', stopDrag);
+};
+
+// 关闭弹窗时复位拖拽偏移；打开时刷新音频覆盖范围上限（按当前模型尺寸）
+watch(() => props.visible, (v) => {
+  if (v) {
+    refreshAudioMaxRange();
+  } else {
+    dragOffset.x = 0;
+    dragOffset.y = 0;
+    stopDrag();
+  }
+});
+
 // 待编辑事件：来自 SceneEngine 的 pendingEvent
 const event = computed(() => {
   return bus.value?.pendingEvent?.value || null;
+});
+
+// 切到音频 tab 时也刷新覆盖范围上限（模型可能刚加载/更换）
+watch(() => event.value?.type, (t) => {
+  if (t === 4) refreshAudioMaxRange();
 });
 
 // tabs 列表中：1 弹窗 / 2 跳转 / 3 问答 / 4 音频
@@ -342,6 +392,47 @@ const removeQuestion = (idx) => {
 // 音频相关：tab 4 专属字段更新（patch.audioContent 走整体替换）
 const updateAudio = (key, value) => {
   bus.value?.updatePendingEvent({ audioContent: { [key]: value } });
+};
+
+// 双端滑块：内绿端=参考距离（满音量），外红端=最大半径（无声边界），之间为衰减区
+// 覆盖范围上限按模型尺寸动态调整：至少 10m，最多覆盖整个模型对角线
+const audioMaxRange = ref(10);
+const refreshAudioMaxRange = () => {
+  const size = bus.value?.getModelSize?.() || 0;
+  audioMaxRange.value = Math.max(10, Math.ceil(size));
+};
+// 供 UI 直接展示模型尺寸，便于核对范围上限是否正确
+const modelSizeInfo = computed(() => {
+  const s = bus.value?.getModelSize?.() || 0;
+  return s > 0 ? s.toFixed(1) : '—';
+});
+onMounted(() => refreshAudioMaxRange());
+const audioRangePct = (v) => {
+  const max = audioMaxRange.value;
+  return ((Math.max(1, Math.min(v, max)) - 1) / (max - 1)) * 100;
+};
+const dualRangeTrackStyle = computed(() => {
+  const ac = event.value?.audioContent;
+  if (!ac) return {};
+  const max = ac.maxDistance ?? 30;
+  const ref = Math.min(ac.refDistance ?? 1, max - 1);
+  const maxP = audioRangePct(max);
+  const refP = audioRangePct(ref);
+  return {
+    background: `linear-gradient(90deg, #22c55e 0%, #22c55e ${refP}%, #f59e0b ${refP}%, #f59e0b ${maxP}%, #e6e6e4 ${maxP}%, #e6e6e4 100%)`
+  };
+});
+
+// 外端：最大半径。若把最大半径拖到 ≤ 参考距离，则参考距离跟随收缩，保证 ref < max
+const onMaxDistance = (v) => {
+  updateAudio('maxDistance', v);
+  const curRef = event.value?.audioContent?.refDistance ?? 1;
+  if (curRef >= v) updateAudio('refDistance', Math.max(1, v - 1));
+};
+// 内端：参考距离。钳制在 [1, max-1]，保证 ref < max，且与轨道使用同一刻度对齐
+const onRefDistance = (v) => {
+  const max = event.value?.audioContent?.maxDistance ?? 30;
+  updateAudio('refDistance', Math.max(1, Math.min(v, max - 1)));
 };
 
 const audioFileInput = ref(null);
@@ -412,6 +503,12 @@ const close = () => {
 };
 
 const doConfirm = () => {
+  const e = event.value;
+  // 跳转事件必须选择目标场景，否则不允许确认（避免确认后被当空事件删除）
+  if (e?.type === 2 && !e.jumpContent?.toSceneId) {
+    dialog.alert('跳转事件必须选择一个目标场景', { title: '缺少跳转目标' });
+    return;
+  }
   bus.value?.confirmPendingEvent();
   emit('update:visible', false);
 };
@@ -421,14 +518,16 @@ const doConfirm = () => {
 .dialog-mask {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.4);
+  background: rgba(0, 0, 0, 0.12);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
+  pointer-events: none; /* 不拦截鼠标，场景仍可拖动旋转；仅弹窗自身响应 */
 }
 
 .dialog {
+  pointer-events: auto;
   width: 540px;
   max-width: 92vw;
   max-height: 88vh;
@@ -437,14 +536,19 @@ const doConfirm = () => {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
 }
 
 .dialog-head {
   padding: 14px 18px;
   border-bottom: 1px solid #e8e8e6;
+  background: #fff;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  cursor: move;
+  user-select: none;
+  touch-action: none;
 }
 
 .dialog-title {
@@ -649,15 +753,11 @@ const doConfirm = () => {
 .dialog-enter-active,
 .dialog-leave-active {
   transition: opacity 0.2s;
-
-  .dialog { transition: transform 0.2s; }
 }
 
 .dialog-enter-from,
 .dialog-leave-to {
   opacity: 0;
-
-  .dialog { transform: translateY(8px); }
 }
 
 // ============= 音频事件 tab 样式 =============
@@ -743,6 +843,117 @@ const doConfirm = () => {
 .param-tip {
   font-size: 11px;
   color: #999;
+}
+
+// 双端范围滑块：内绿端=参考距离，外红端=最大半径
+.dual-range {
+  position: relative;
+  height: 28px;
+  user-select: none;
+  touch-action: none;
+}
+
+.dual-track {
+  position: absolute;
+  left: 9px;
+  right: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 8px;
+  border-radius: 4px;
+  background: #e6e6e4;
+}
+
+.dual-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  pointer-events: none;
+}
+
+.dual-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  pointer-events: auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+}
+.dual-max::-webkit-slider-thumb { background: #ff3b5c; }
+.dual-ref::-webkit-slider-thumb { background: #22c55e; }
+.dual-input::-moz-range-thumb {
+  pointer-events: auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+}
+.dual-max::-moz-range-thumb { background: #ff3b5c; }
+.dual-ref::-moz-range-thumb { background: #22c55e; }
+
+.dual-legend {
+  display: flex;
+  gap: 12px;
+  font-size: 11px;
+  color: #999;
+  margin: 2px 0;
+}
+.dual-legend .g { color: #22c55e; }
+.dual-legend .o { color: #f59e0b; }
+.dual-legend .r { color: #ff3b5c; }
+
+.audio-scale-info {
+  font-size: 11px;
+  color: #999;
+  margin-top: 4px;
+}
+
+.param-val .v-ref { color: #22c55e; }
+.param-val .v-max { color: #ff3b5c; }
+
+// 音频范围图例：对应场景中实时显示的球体
+.range-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  background: #fafaf9;
+  border: 1px dashed #e0e0de;
+  border-radius: 5px;
+  font-size: 11px;
+  color: #6b6b6b;
+
+  .dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    margin-right: 6px;
+    vertical-align: -1px;
+
+    &.max {
+      background: #ff3b5c;
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+    }
+    &.ref {
+      background: #22c55e;
+    }
+  }
+
+  .tip {
+    color: #999;
+  }
 }
 
 .checkbox-row {

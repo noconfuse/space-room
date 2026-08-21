@@ -62,8 +62,11 @@ onMounted(() => {
     engine.cancelPendingEvent();
     pendingEventRef.value = null;
   };
+  // 供 EventEditor 读取模型尺寸（按模型动态调整音频覆盖范围上限）
+  bus.getModelSize = () => engine?.getModelSize?.() || 0;
 
   bus.on('select-node', (name) => emit('select', name));
+  bus.on('event-icon-click', (key) => emit('event-icon-click', key));
   bus.on('pick-camera', (data) => emit('pick-camera', data));
   bus.on('onLoadProgress', (data) => emit('load-progress', data));
   bus.on('onModelAdded', (nodes) => emit('model-added', nodes));
@@ -95,11 +98,13 @@ defineExpose({
   enterAddEventMode: (kind) => engine?.enterAddEventMode(kind),
   loadEventForEdit: (key) => engine?.loadEventForEdit(key),
   rePickTarget: (kind) => engine?.rePickTarget(kind),
+  refreshEditorEventIcons: (list) => engine?.refreshEditorEventIcons(list),
   updatePendingEvent: (patch) => engine?.updatePendingEvent(patch),
   confirmPendingEvent: () => engine?.confirmPendingEvent(),
   cancelPendingEvent: () => engine?.cancelPendingEvent(),
   setControllerEnable: (b) => engine?.setControllerEnable(b),
   getTriggerObject: (name) => engine?.getTriggerObject(name),
+  getModelSize: () => engine?.getModelSize?.() || 0,
   pickNode: (x, y) => engine?.pickNodeByScreenPoint(x, y),
   focusObjectForModal: (obj) => engine?.focusObjectForModal(obj),
   prepareQuestionList: (obj, rect) => engine?.prepareQuestionList(obj, rect),

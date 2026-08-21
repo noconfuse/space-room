@@ -102,6 +102,7 @@
           @pick-camera="handlePickCamera"
           @add-event-picked="handleAddEventPicked"
           @confirm-event="handleConfirmEvent"
+          @event-icon-click="handleEventIconClick"
           @model-added="handleModelAdded"
           @load-progress="handleLoadProgress"
           @ready="handleEngineReady"
@@ -412,6 +413,13 @@ const handleEventSelect = (name) => {
   sceneStore.setNodeInEdit(name);
 };
 
+// 点击场景中的事件图标：装载该事件并打开编辑弹窗（音频/弹窗/问答/跳转都走这里）
+const handleEventIconClick = (key) => {
+  sceneStore.setNodeInEdit(key);
+  viewerRef.value?.loadEventForEdit(key);
+  eventDialogVisible.value = true;
+};
+
 // 事件列表「编辑」按钮：装载事件数据并打开编辑弹窗
 const handleEventEdit = (name) => {
   sceneStore.setNodeInEdit(name);
@@ -467,6 +475,8 @@ const handleConfirmEvent = ({ key, event, previousKey }) => {
   sceneStore.upsertEvent(key, event);
   eventDialogVisible.value = false;
   toolbarType.value = '';
+  // 刷新场景中的事件图标
+  viewerRef.value?.refreshEditorEventIcons(sceneStore.currentScene?.eventList || {});
 };
 
 const handlePickCamera = (data) => {
@@ -492,7 +502,10 @@ const handleLoadProgress = (d) => {
 
 const handleDeleteEvent = async (name) => {
   const ok = await dialog.confirm('确定删除该事件？', { title: '删除事件', danger: true, okText: '删除' });
-  if (ok) sceneStore.deleteEvent(name);
+  if (ok) {
+    sceneStore.deleteEvent(name);
+    viewerRef.value?.refreshEditorEventIcons(sceneStore.currentScene?.eventList || {});
+  }
 };
 
 const handleSceneChange = () => {

@@ -59,6 +59,8 @@ export default class SceneEngine {
     this._highlightOriginalMaterials = new Map();
     // 事件列表选中的点事件高亮标记
     this._highlightPointMarker = null;
+    // 编辑器音频范围可视化组（编辑音频事件时显示 maxDistance / refDistance 球体）
+    this._audioRangeGroup = null;
     // 待编辑事件：用户点击场景后暂存，弹窗编辑期间不入库
     // kind: 'point' | 'node'
     this._pendingEvent = null;
@@ -235,6 +237,8 @@ export default class SceneEngine {
     if (this.mode === 'editor') {
       if (config.cameraPosition) this.setCameraMarker(config.cameraPosition);
       else this.clearCameraMarker();
+      // 渲染所有事件类型的图标（modal→info / senior→more / audio→音乐），点击图标可选中/编辑
+      this.refreshEditorEventIcons(config.eventList || {});
     }
 
     // 预览器：地面、第一人称控制、事件精灵
@@ -435,7 +439,33 @@ export default class SceneEngine {
     return result;
   }
 
+  /**
+   * 返回模型包围盒对角线尺寸（世界单位），用于按模型尺度动态调整音频覆盖范围上限。
+   * 每次实时用已更新的世界矩阵重新计算，避免用陈旧/未同步的包围盒尺寸。
+   */
+  getModelSize() {
+    if (this.model) {
+      try {
+        this.model.updateWorldMatrix(true, true);
+        const box = new THREE.Box3().setFromObject(this.model);
+        const size = box.getSize(new THREE.Vector3()).length();
+        if (size > 0) {
+          this._modelBoxSize = size;
+          if (this._modelSizeLog !== size) {
+            this._modelSizeLog = size;
+            console.log('[SceneEngine] 模型包围盒对角线尺寸 =', size.toFixed(2), '世界单位');
+          }
+          return size;
+        }
+      } catch (_) {
+        /* ignore */
+      }
+    }
+    return this._modelBoxSize || 0;
+  }
+
   _resetCamera(model) {
+    InteractSprite.setCamera(this.camera);
     const objBox = new THREE.Box3().setFromObject(model);
     const objBoxCenter = objBox.getCenter(new THREE.Vector3());
     const objSize = objBox.getSize(new THREE.Vector3());
@@ -647,7 +677,7 @@ export default class SceneEngine {
     sound.setRefDistance(audioContent.refDistance ?? 1);
     sound.setMaxDistance(audioContent.maxDistance ?? 30);
     sound.setRolloffFactor(audioContent.rolloffFactor ?? 1);
-    sound.setVolume(audioContent.volume ?? 0.8);
+    sound.setVolume(audioContent.volume ?? 1);
     sound.setLoop(!!audioContent.loop);
 
     host.add(sound);
@@ -794,6 +824,11 @@ export default class SceneEngine {
       // 3D 音频：preview 模式创建 PositionalAudio 跟随相机播放；编辑器模式无操作
       if (isAudio) {
         this._registerAudioEvent(name, eventData);
+        // 预览：音频事件也显示音乐图标（autoplay=false 时可点击节点触发播放）
+        const sprite = this._createMusicIcon({ ...eventData, nodeName: name });
+        this.name2TriggerNode.set(name, sprite);
+        this.scene.add(sprite);
+        InteractSprite.stickToObject(sprite, point || object);
       }
 
       if (object) {
@@ -848,14 +883,17 @@ export default class SceneEngine {
    * refDistance 默认 1（距离 1 米时原音量），maxDistance 沿用 Web Audio 经验值。
    */
   _createDefaultAudioContent() {
+    // 默认最大半径 = 模型对角线尺寸的 20%（至少 10m），使新音频事件默认覆盖范围贴合模型尺度
+    const modelSize = this.getModelSize() || 0;
+    const defaultMax = Math.max(10, Math.round(modelSize * 0.2));
     return {
       url: '',
       name: '',
       // Web Audio 空间参数（标准 PannerNode 接口字段名）
       refDistance: 1, // 参考距离：在此距离内不衰减
-      maxDistance: 30, // 最大半径：超出此距离无声
+      maxDistance: defaultMax, // 最大半径：超出此距离无声（默认模型对角线 20%）
       rolloffFactor: 1, // 衰减系数：越大衰减越快
-      volume: 0.8,
+      volume: 1,
       loop: true,
       autoplay: true
     };
@@ -881,6 +919,7 @@ export default class SceneEngine {
     this._pendingEditKey = key;
     // 记录最初 key：更换目标后确认时删除旧位置的事件
     this._previousEventKey = key;
+    this._syncAudioRange(this._pendingEvent);
     this.bus?.emit('add-event-picked', this._pendingEventPayload());
   }
 
@@ -917,6 +956,394 @@ export default class SceneEngine {
       };
     }
     this._pendingEvent = merged;
+    // 编辑音频事件时实时同步 3D 覆盖范围可视化
+    this._syncAudioRange(merged);
+  }
+
+  // ============= 音频范围可视化（编辑器） =============
+
+  /**
+   * 根据待编辑事件在 3D 场景中显示音频覆盖范围，让作者直观看到
+   * 半径数值在模型场景里到底覆盖多大区域：
+   * - 红色线框球 = maxDistance 最大距离（超出则无声）
+   * - 绿色半透明球 = refDistance 参考距离（此范围内保持原始音量）
+   * 拖动滑杆时实时缩放。仅编辑器模式生效。
+   */
+  _syncAudioRange(event) {
+    if (this.mode !== 'editor') return;
+    if (!event || event.type !== 4) {
+      this._hideAudioRange();
+      return;
+    }
+    const pos = this._audioRangeTargetPos(event);
+    if (!pos) {
+      this._hideAudioRange();
+      return;
+    }
+    if (!this._audioRangeGroup) {
+      this._audioRangeGroup = new THREE.Group();
+      this._audioRangeGroup.name = '__audioRangeGroup';
+      this.scene.add(this._audioRangeGroup);
+    }
+    this._audioRangeGroup.position.copy(pos);
+    this._applyAudioRange(event.audioContent || {});
+  }
+
+  /**
+   * 音频声源所在世界坐标：点事件用其坐标；节点事件用节点原点（与 PositionalAudio 挂载位置一致）。
+   */
+  _audioRangeTargetPos(event) {
+    if (event.kind === 'point') {
+      const p = event.target || {};
+      if (p.x == null) return null;
+      return new THREE.Vector3(p.x, p.y, p.z);
+    }
+    const obj = this.scene.getObjectByName(event.target);
+    if (!obj) return null;
+    const wp = new THREE.Vector3();
+    obj.getWorldPosition(wp);
+    return wp;
+  }
+
+  /**
+   * 按当前 audioContent 重建地面范围可视化（每次参数变化调用）。
+   * 用「地面圆盘 + 圆环」而非立体球：立体球中心在节点原点、常被埋入模型/地面，
+   * 且透视下不易读懂；地面圆盘能直观表达“覆盖了多大一块区域”。
+   */
+  _applyAudioRange(audioContent) {
+    const group = this._audioRangeGroup;
+    if (!group) return;
+    const maxR = Math.max(audioContent.maxDistance ?? 30, 0.01);
+    const refR = Math.max(audioContent.refDistance ?? 1, 0.01);
+    const lift = 0.05; // 抬离地面，避免与模型地面 z-fighting
+
+    // 清空旧内容（先释放几何/材质，避免叠加泄漏）
+    while (group.children.length) {
+      const child = group.children[0];
+      if (child.isSprite) {
+        child.material?.map?.dispose?.();
+        child.material?.dispose?.();
+      } else {
+        this._disposeObject(child);
+      }
+      group.remove(child);
+    }
+
+    // 最大范围：红色半透明填充圆盘（地面投影，= 可听到的区域）
+    // depthTest:false 确保在俯瞰/被模型遮挡时也能看到覆盖范围
+    const discMat = new THREE.MeshBasicMaterial({
+      color: 0xff3b5c,
+      transparent: true,
+      opacity: 0.32,
+      depthTest: false,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 56), discMat);
+    disc.scale.setScalar(maxR);
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.y = lift;
+    disc.renderOrder = 5;
+    group.add(disc);
+
+    // 最大范围边界：红色实心细圆环
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xff3b5c,
+      transparent: true,
+      opacity: 1,
+      depthTest: false,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.94, 1, 72), ringMat);
+    ring.scale.setScalar(maxR);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = lift + 0.02;
+    ring.renderOrder = 6;
+    group.add(ring);
+
+    // 参考距离：满音量区（圈内不衰减）。淡绿半透明填充 + 细绿环边界，小半径时也能看清
+    if (refR < maxR) {
+      const refFillMat = new THREE.MeshBasicMaterial({
+        color: 0x22c55e,
+        transparent: true,
+        opacity: 0.14,
+        depthTest: false,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      const refFill = new THREE.Mesh(new THREE.CircleGeometry(1, 48), refFillMat);
+      refFill.scale.setScalar(refR);
+      refFill.rotation.x = -Math.PI / 2;
+      refFill.position.y = lift + 0.03;
+      refFill.renderOrder = 6;
+      group.add(refFill);
+
+      const refMat = new THREE.MeshBasicMaterial({
+        color: 0x22c55e,
+        transparent: true,
+        opacity: 1,
+        depthTest: false,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      // 线的粗细按“最大半径”的比例取，随场景缩放且不随小参考半径消失，保证始终和红圈等宽、清晰可见
+      const t = Math.max(maxR * 0.06, 0.1);
+      const inner = Math.max(0, refR - t / 2);
+      const outer = refR + t / 2;
+      const refRing = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 56), refMat);
+      refRing.rotation.x = -Math.PI / 2;
+      refRing.position.y = lift + 0.04;
+      refRing.renderOrder = 7;
+      group.add(refRing);
+    }
+
+    // 声源位置：绿色小圆点（参考距离中心 / 满音量原点）
+    const srcMat = new THREE.MeshBasicMaterial({
+      color: 0x22c55e,
+      depthTest: false,
+      depthWrite: false
+    });
+    const src = new THREE.Mesh(new THREE.CircleGeometry(1, 24), srcMat);
+    src.scale.setScalar(Math.min(refR, maxR) * 0.08 + 0.05);
+    src.rotation.x = -Math.PI / 2;
+    src.position.y = lift + 0.05;
+    src.renderOrder = 8;
+    group.add(src);
+
+    // 文字标签（Sprite 始终面向相机、置于最上层，便于阅读）
+    const label = this._createAudioLabel(
+      `有效范围 ${this._fmtNum(maxR)}m · 参考距离 ${this._fmtNum(refR)}m`
+    );
+    const labelW = Math.max(maxR * 1.6, 2.4);
+    const labelH = labelW * 0.22;
+    label.scale.set(labelW, labelH, 1);
+    label.position.set(0, Math.max(1.2, maxR * 0.25), 0);
+    group.add(label);
+  }
+
+  /**
+   * 生成场景内文字标签（Canvas 纹理 Sprite，始终绘制在最上层便于阅读）。
+   */
+  _createAudioLabel(text) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, 512, 128);
+    ctx.font = 'bold 58px "PingFang SC", Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 12;
+    ctx.strokeStyle = 'rgba(0,0,0,0.72)';
+    ctx.strokeText(text, 256, 64);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(text, 256, 64);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.needsUpdate = true;
+    const sprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false })
+    );
+    sprite.name = '__audioRangeLabel';
+    return sprite;
+  }
+
+  _fmtNum(n) {
+    if (n == null || Number.isNaN(n)) return '0';
+    return Number(n).toFixed(n < 10 ? 1 : 0);
+  }
+
+  /**
+   * 移除音频范围可视化。
+   */
+  _hideAudioRange() {
+    if (this._audioRangeGroup) {
+      // 逐个释放子对象（含文字 Sprite 的纹理/材质），避免隐藏后残留 GPU 资源
+      while (this._audioRangeGroup.children.length) {
+        const child = this._audioRangeGroup.children[0];
+        if (child.isSprite) {
+          child.material?.map?.dispose?.();
+          child.material?.dispose?.();
+        } else {
+          this._disposeObject(child);
+        }
+        this._audioRangeGroup.remove(child);
+      }
+      this.scene.remove(this._audioRangeGroup);
+      this._audioRangeGroup = null;
+    }
+  }
+
+  // ============= 音乐图标（场景中表示音频事件） =============
+
+  /**
+   * 创建音乐图标 Sprite：用 Canvas 绘制音符（免静态资源，编辑/预览通用）。
+   * userData 中保留事件数据与 key，供点击拾取后定位事件。
+   */
+  _createMusicIcon(userData) {
+    const size = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, size, size);
+    // 圆形底
+    ctx.beginPath();
+    ctx.arc(size / 2, size / 2, size / 2 - 4, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(20,20,20,0.85)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    // 音符头
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.ellipse(size * 0.36, size * 0.68, size * 0.09, size * 0.062, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+    // 杆
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(size * 0.43, size * 0.66);
+    ctx.lineTo(size * 0.43, size * 0.30);
+    ctx.stroke();
+    // 尾旗
+    ctx.beginPath();
+    ctx.moveTo(size * 0.43, size * 0.30);
+    ctx.quadraticCurveTo(size * 0.62, size * 0.36, size * 0.56, size * 0.50);
+    ctx.lineTo(size * 0.43, size * 0.44);
+    ctx.closePath();
+    ctx.fill();
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.needsUpdate = true;
+    tex.encoding = THREE.sRGBEncoding;
+    const mat = new THREE.SpriteMaterial({
+      map: tex,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false
+    });
+    const sprite = new THREE.Sprite(mat);
+    sprite.renderOrder = 999;
+    sprite.userData = userData;
+    return sprite;
+  }
+
+  /**
+   * 创建跳转事件图标 Sprite：Canvas 绘制导航箭头（深蓝圆底，区别于音频音符）。
+   */
+  _createJumpIcon(userData) {
+    const size = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, size, size);
+    // 圆形底
+    ctx.beginPath();
+    ctx.arc(size / 2, size / 2, size / 2 - 4, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(30, 60, 140, 0.85)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    // 导航箭头（指向右上，表示跳转/导航）
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(size * 0.28, size * 0.70);
+    ctx.lineTo(size * 0.66, size * 0.32);
+    ctx.stroke();
+    // 箭头填充三角
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.moveTo(size * 0.80, size * 0.20);
+    ctx.lineTo(size * 0.60, size * 0.22);
+    ctx.lineTo(size * 0.71, size * 0.34);
+    ctx.closePath();
+    ctx.fill();
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.needsUpdate = true;
+    tex.encoding = THREE.sRGBEncoding;
+    const mat = new THREE.SpriteMaterial({
+      map: tex,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false
+    });
+    const sprite = new THREE.Sprite(mat);
+    sprite.renderOrder = 999;
+    sprite.userData = userData;
+    return sprite;
+  }
+
+  /**
+   * 根据事件类型创建编辑器用的图标 Sprite：
+   * - 音频(type 4)→音乐图标；问答→more.png；弹窗/文本→info.png；跳转→跳转箭头图标
+   */
+  _createEditorEventIcon(eventData, name) {
+    const isModal = !!eventData.modalContent?.title || !!eventData.modalContent?.text;
+    const isSenior =
+      (eventData.seniorContent?.questionList?.length > 0) ||
+      !!eventData.seniorContent?.audioUrl;
+    const isAudio = eventData.type === 4 && !!eventData.audioContent?.url;
+    const isJump = !!eventData.jumpContent?.toSceneId;
+    if (isAudio) {
+      return this._createMusicIcon({ ...eventData, nodeName: name, _audioKey: name });
+    }
+    if (isJump) {
+      return this._createJumpIcon({ ...eventData, nodeName: name });
+    }
+    if (isSenior) {
+      return InteractSprite.create('./static/more.png', { ...eventData, nodeName: name });
+    }
+    if (isModal) {
+      return InteractSprite.create('./static/info.png', { ...eventData, nodeName: name });
+    }
+    return null;
+  }
+
+  /**
+   * 编辑器：根据当前 eventList 渲染所有事件的类型图标（modal/senior/audio 各对应不同图标）。
+   */
+  refreshEditorEventIcons(eventList = {}) {
+    if (this.mode !== 'editor') return;
+    this._clearEditorEventIcons();
+    Object.keys(eventList).forEach((key) => {
+      const ev = eventList[key];
+      if (!ev) return;
+      const sprite = this._createEditorEventIcon(ev, key);
+      if (!sprite) return;
+      let point = null;
+      let object = null;
+      if (key.startsWith('point_')) {
+        const p = this._parsePointKey(key);
+        if (!p) return;
+        point = new THREE.Vector3(p.x, p.y, p.z);
+      } else {
+        object = this.scene.getObjectByName(key);
+      }
+      this.name2TriggerNode.set(key, sprite);
+      this.scene.add(sprite);
+      InteractSprite.stickToObject(sprite, point || object);
+    });
+    InteractSprite.updateStick();
+  }
+
+  /**
+   * 清除编辑器里的事件图标（仅 editor 模式调用）。
+   */
+  _clearEditorEventIcons() {
+    this.name2TriggerNode.forEach((sprite) => {
+      if (sprite.isSprite) this.scene.remove(sprite);
+    });
+    this.name2TriggerNode.clear();
   }
 
   /**
@@ -936,6 +1363,7 @@ export default class SceneEngine {
     this._pendingEditKey = null;
     this._previousEventKey = null;
     this._clearPendingPointMarker();
+    this._hideAudioRange();
     this.pickType = 0;
   }
 
@@ -952,6 +1380,7 @@ export default class SceneEngine {
     this._pendingEditKey = null;
     this._previousEventKey = null;
     this._clearPendingPointMarker();
+    this._hideAudioRange();
   }
 
   _clearPendingPointMarker() {
@@ -1208,6 +1637,27 @@ export default class SceneEngine {
     clickPoint.x = ((clickScreenX - rect.left) / rect.width) * 2 - 1;
     clickPoint.y = -((clickScreenY - rect.top) / rect.height) * 2 + 1;
     this.raycaster.setFromCamera(clickPoint, this.camera);
+
+    // 编辑器：事件图标优先命中 → 选择对应节点 / 音频图标进入参数调整（仅普通选择态）
+    if (this.mode === 'editor' && this.pickType === 0) {
+      for (const sprite of this.name2TriggerNode.values()) {
+        if (!sprite.isSprite) continue;
+        const hits = this.raycaster.intersectObject(sprite, false);
+        if (hits.length > 0) {
+          const name = sprite.userData?.nodeName;
+          if (name) {
+            // 点事件没有对应模型节点，仅选中列表项；节点事件高亮模型。统一打开该事件的编辑弹窗
+            if (!name.startsWith('point_')) {
+              const obj = this.scene.getObjectByName(name);
+              if (obj) this._applyHighlight([obj]);
+            }
+            this.bus?.emit('event-icon-click', name);
+          }
+          return;
+        }
+      }
+    }
+
     const intersects = this.raycaster.intersectObjects(this.model.children, true);
     if (intersects.length === 0) return;
 
@@ -1246,6 +1696,7 @@ export default class SceneEngine {
         this._showPendingPointMarker(point);
         this._repickingTarget = false;
         this.pickType = 0;
+        this._syncAudioRange(this._pendingEvent);
         this.bus?.emit('add-event-picked', this._pendingEventPayload());
         return;
       }
@@ -1261,6 +1712,7 @@ export default class SceneEngine {
         audioContent: this._createDefaultAudioContent()
       };
       this._showPendingPointMarker(point);
+      this._syncAudioRange(this._pendingEvent);
       this.bus?.emit('add-event-picked', this._pendingEventPayload());
       return;
     }
@@ -1274,6 +1726,7 @@ export default class SceneEngine {
         this._applyHighlight([clickObj]);
         this._repickingTarget = false;
         this.pickType = 0;
+        this._syncAudioRange(this._pendingEvent);
         this.bus?.emit('add-event-picked', this._pendingEventPayload());
         return;
       }
@@ -1289,6 +1742,7 @@ export default class SceneEngine {
         audioContent: this._createDefaultAudioContent()
       };
       this._applyHighlight([clickObj]);
+      this._syncAudioRange(this._pendingEvent);
       this.bus?.emit('add-event-picked', this._pendingEventPayload());
       return;
     }
@@ -1551,8 +2005,9 @@ export default class SceneEngine {
   _animate = () => {
     if (this.mode === 'preview') {
       TWEEN.update();
-      InteractSprite.updateStick();
     }
+    // 编辑器/预览都要刷新交互精灵（编辑器里是音乐图标）的位置与朝向
+    InteractSprite.updateStick();
     this.renderer.render(this.scene, this.camera);
     this.animationId = requestAnimationFrame(this._animate);
   };
