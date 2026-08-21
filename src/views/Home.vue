@@ -159,23 +159,7 @@
         </article>
       </div>
     </section>
-
-    <section id="about" class="about">
-      <div class="about-inner">
-        <div class="about-col">
-          <span class="label">简介</span>
-          <p>面向城市、工厂等三维模型的第一人称沉浸式漫游空间：配置生成、事件绑定、发布部署。</p>
-        </div>
-        <div class="about-col">
-          <span class="label">技术栈</span>
-          <p>Vue 3 · Three.js · Pinia · Vite</p>
-        </div>
-        <div class="about-col">
-          <span class="label">模型</span>
-          <p>在编辑器中上传 GLB / GLTF 模型即可配置生成漫游空间；内置项目由管理员发布展示。</p>
-        </div>
-      </div>
-    </section>
+   
 
     <footer class="footer">
       <div class="footer-inner">
@@ -837,46 +821,6 @@ const handleLogout = () => {
   &:hover { color: #67e8f9; }
 }
 
-.about {
-  padding: 80px 32px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(5, 8, 22, 0.5);
-}
-
-.about-inner {
-  max-width: 1120px;
-  margin: 0 auto;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 48px;
-}
-
-.about-col {
-  .label {
-    font-size: 11px;
-    letter-spacing: 0.1em;
-    color: #22d3ee;
-    display: block;
-    margin-bottom: 12px;
-    text-transform: uppercase;
-  }
-
-  p {
-    font-size: 14px;
-    line-height: 1.65;
-    color: rgba(230, 237, 247, 0.7);
-
-    code {
-      font-family: 'SF Mono', Menlo, monospace;
-      font-size: 12px;
-      background: rgba(34, 211, 238, 0.1);
-      border: 1px solid rgba(34, 211, 238, 0.2);
-      padding: 1px 6px;
-      border-radius: 4px;
-      color: #67e8f9;
-    }
-  }
-}
 
 .footer {
   border-top: 1px solid rgba(255, 255, 255, 0.06);

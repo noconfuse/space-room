@@ -28,60 +28,73 @@ export const validateModelFile = (file) => {
 };
 
 /**
- * 上传模型文件到服务器，返回持久化元信息 { url, ext, name }
+ * 带进度上传底层实现：
+ * fetch 不支持上传进度，改用 XMLHttpRequest 的 upload.onprogress。
+ * @param {string} url 上传接口
+ * @param {File} file 文件
+ * @param {(p: { loaded: number, total: number, percent: number }) => void} [onProgress]
+ * @param {string} loginErrMsg 401 时的提示语
  */
-export const uploadModelFile = async (file) => {
+const uploadWithProgress = (url, file, onProgress, loginErrMsg) =>
+  new Promise((resolve, reject) => {
+    const fd = new FormData();
+    fd.append('file', file);
+
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url);
+    const token = localStorage.getItem('spaceroam_token') || '';
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+
+    xhr.upload.onprogress = (e) => {
+      if (onProgress && e.lengthComputable && e.total > 0) {
+        onProgress({
+          loaded: e.loaded,
+          total: e.total,
+          percent: Math.min(100, Math.round((e.loaded / e.total) * 100))
+        });
+      }
+    };
+
+    xhr.onerror = () => reject(new Error('网络错误，上传失败，请重试'));
+    xhr.onabort = () => reject(new Error('上传已取消'));
+    xhr.onload = () => {
+      let data = {};
+      try {
+        data = JSON.parse(xhr.responseText || '{}');
+      } catch {
+        /* 响应非 JSON，走统一错误提示 */
+      }
+      if (xhr.status === 401) reject(new Error(loginErrMsg));
+      else if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+      else reject(new Error(data.message || '上传失败'));
+    };
+
+    xhr.send(fd);
+  });
+
+/**
+ * 上传模型文件到服务器，返回持久化元信息 { url, ext, name }
+ * @param {File} file 模型文件
+ * @param {(p: { loaded: number, total: number, percent: number }) => void} [onProgress] 上传进度回调
+ */
+export const uploadModelFile = async (file, onProgress) => {
   const err = validateModelFile(file);
   if (err) throw new Error(err);
-
-  const fd = new FormData();
-  fd.append('file', file);
-  let res;
-  try {
-    res = await fetch('/api/upload/model', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem('spaceroam_token') || ''}`
-      },
-      body: fd
-    });
-  } catch {
-    throw new Error('网络错误，上传失败，请重试');
-  }
-  if (res.status === 401) throw new Error('上传模型需要登录，请先登录');
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.message || '上传失败');
-  return data;
+  return uploadWithProgress('/api/upload/model', file, onProgress, '上传模型需要登录，请先登录');
 };
 
 /**
  * 上传 HDR 环境贴图到服务器，返回持久化元信息 { url, name }
+ * @param {File} file HDR 文件
+ * @param {(p: { loaded: number, total: number, percent: number }) => void} [onProgress] 上传进度回调
  */
-export const uploadHdrFile = async (file) => {
+export const uploadHdrFile = async (file, onProgress) => {
   const ext = file.name.split('.').pop()?.toLowerCase() || '';
   if (ext !== 'hdr') throw new Error('仅支持 .hdr 格式的环境贴图');
   if (file.size > 100 * 1024 * 1024) {
     throw new Error('文件过大，HDR 文件不能超过 100MB');
   }
-
-  const fd = new FormData();
-  fd.append('file', file);
-  let res;
-  try {
-    res = await fetch('/api/upload/hdr', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem('spaceroam_token') || ''}`
-      },
-      body: fd
-    });
-  } catch {
-    throw new Error('网络错误，上传失败，请重试');
-  }
-  if (res.status === 401) throw new Error('上传 HDR 需要登录，请先登录');
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.message || '上传失败');
-  return data;
+  return uploadWithProgress('/api/upload/hdr', file, onProgress, '上传 HDR 需要登录，请先登录');
 };
 
 export const AUDIO_FORMATS = ['mp3', 'wav', 'ogg'];
@@ -105,27 +118,11 @@ export const validateAudioFile = (file) => {
 
 /**
  * 上传音频到服务器，返回持久化元信息 { url, ext, name }
+ * @param {File} file 音频文件
+ * @param {(p: { loaded: number, total: number, percent: number }) => void} [onProgress] 上传进度回调
  */
-export const uploadAudioFile = async (file) => {
+export const uploadAudioFile = async (file, onProgress) => {
   const err = validateAudioFile(file);
   if (err) throw new Error(err);
-
-  const fd = new FormData();
-  fd.append('file', file);
-  let res;
-  try {
-    res = await fetch('/api/upload/audio', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem('spaceroam_token') || ''}`
-      },
-      body: fd
-    });
-  } catch {
-    throw new Error('网络错误，上传失败，请重试');
-  }
-  if (res.status === 401) throw new Error('上传音频需要登录，请先登录');
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.message || '上传失败');
-  return data;
+  return uploadWithProgress('/api/upload/audio', file, onProgress, '上传音频需要登录，请先登录');
 };

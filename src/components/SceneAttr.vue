@@ -32,9 +32,23 @@
           <span class="file-name">{{ hdrFileName }}</span>
           <button class="link" @click="clearHdr">清除</button>
         </div>
-        <button v-else class="secondary" @click="triggerHdrPicker">
+        <button v-else-if="!hdrUploading" class="secondary" @click="triggerHdrPicker">
           上传 .hdr 文件
         </button>
+        <!-- 上传中：实时进度 -->
+        <div v-else class="hdr-upload">
+          <div class="hdr-upload-info">
+            <span class="file-name">{{ hdrUploadName }}</span>
+            <span class="hdr-pct">{{ hdrPercentText }}</span>
+          </div>
+          <div class="hdr-track">
+            <div
+              class="hdr-bar"
+              :class="{ indeterminate: hdrProgress === 0 }"
+              :style="{ width: (hdrProgress || 0) + '%' }"
+            ></div>
+          </div>
+        </div>
         <p class="hint">
           环境贴图会持久化保存到云端，刷新与发布后依然生效
         </p>
@@ -157,7 +171,7 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue';
+import { ref, watch, computed } from 'vue';
 import { useSceneStore } from '@/store/scene';
 import { dialog } from '@/utils/dialog';
 import { uploadHdrFile } from '@/utils/modelUpload';
@@ -169,6 +183,13 @@ const form = ref({});
 const hdrInput = ref(null);
 const hdrFileName = ref('');
 const modelFileName = ref('');
+const hdrUploading = ref(false);
+const hdrProgress = ref(0);
+const hdrUploadName = ref('');
+
+const hdrPercentText = computed(() =>
+  hdrProgress.value === 0 ? '准备中…' : `${hdrProgress.value}%`
+);
 
 const extractFileName = (url) => {
   try {
@@ -206,13 +227,20 @@ const handleHdrUpload = async (e) => {
   const file = input.files?.[0];
   if (!file) return;
   input.value = '';
+  hdrUploading.value = true;
+  hdrProgress.value = 0;
+  hdrUploadName.value = file.name;
   try {
-    const meta = await uploadHdrFile(file);
+    const meta = await uploadHdrFile(file, (p) => {
+      hdrProgress.value = p.percent;
+    });
     hdrFileName.value = meta.name;
     updateField('hdrPic', meta.url);
     updateField('hdrName', meta.name);
   } catch (err) {
     dialog.alert(err.message || 'HDR 上传失败', { title: '上传失败' });
+  } finally {
+    hdrUploading.value = false;
   }
 };
 
@@ -379,6 +407,53 @@ const clearHdr = () => {
   cursor: pointer;
 
   &:hover { border-color: #1a1a1a; }
+}
+
+.hdr-upload {
+  padding: 6px 10px;
+  background: #fff;
+  border: 1px solid #d8d8d6;
+  border-radius: 4px;
+}
+
+.hdr-upload-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.hdr-pct {
+  flex: none;
+  font-size: 11px;
+  color: #6b6b6b;
+  font-variant-numeric: tabular-nums;
+}
+
+.hdr-track {
+  height: 4px;
+  border-radius: 2px;
+  background: #e8e8e6;
+  overflow: hidden;
+}
+
+.hdr-bar {
+  height: 100%;
+  border-radius: 2px;
+  background: #1a1a1a;
+  transition: width 0.2s ease;
+
+  // 未知进度（如等待服务器处理）时用流动动画表示“进行中”
+  &.indeterminate {
+    width: 40% !important;
+    animation: hdr-slide 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes hdr-slide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(250%); }
 }
 
 .view-info {
