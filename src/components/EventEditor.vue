@@ -170,31 +170,43 @@
                 <div class="param-grid">
                   <div class="param">
                     <div class="param-row">
-                      <span class="param-label">音频覆盖范围（拖动两端）</span>
+                      <span class="param-label">音频覆盖范围</span>
                       <span class="param-val">
                         <span class="v-ref">满音 {{ event.audioContent.refDistance }}m</span>
                         <span class="v-max">至 {{ event.audioContent.maxDistance }}m</span>
                       </span>
                     </div>
-                    <div class="dual-range">
-                      <div class="dual-track" :style="dualRangeTrackStyle"></div>
+                    <div class="dual-range-wrap">
                       <input
-                        type="range"
-                        class="dual-input dual-max"
+                        type="number"
+                        class="dual-num dual-num-ref"
+                        min="1"
+                        :max="Math.max(2, event.audioContent.maxDistance - 1)"
+                        step="1"
+                        :value="event.audioContent.refDistance"
+                        @change="onRefDistance(Number($event.target.value))"
+                      />
+                      <div class="dual-range" ref="dualRangeEl">
+                        <div class="dual-track" :style="dualRangeTrackStyle"></div>
+                        <div
+                          class="dual-thumb dual-thumb-ref"
+                          :style="refThumbStyle"
+                          @mousedown.prevent="startThumbDrag('ref', $event)"
+                        ></div>
+                        <div
+                          class="dual-thumb dual-thumb-max"
+                          :style="maxThumbStyle"
+                          @mousedown.prevent="startThumbDrag('max', $event)"
+                        ></div>
+                      </div>
+                      <input
+                        type="number"
+                        class="dual-num dual-num-max"
                         min="1"
                         :max="audioMaxRange"
                         step="1"
                         :value="event.audioContent.maxDistance"
-                        @input="onMaxDistance(Number($event.target.value))"
-                      />
-                      <input
-                        type="range"
-                        class="dual-input dual-ref"
-                        min="1"
-                        :max="audioMaxRange"
-                        step="1"
-                        :value="Math.min(event.audioContent.refDistance, event.audioContent.maxDistance - 1)"
-                        @input="onRefDistance(Number($event.target.value))"
+                        @change="onMaxDistance(Number($event.target.value))"
                       />
                     </div>
                     <div class="dual-legend">
@@ -202,7 +214,6 @@
                       <span class="o">● 衰减区</span>
                       <span class="r">● 最大半径（外端）</span>
                     </div>
-                    <div class="audio-scale-info">模型对角线 ≈ {{ modelSizeInfo }}m · 覆盖上限 {{ audioMaxRange }}m</div>
                   </div>
 
                   <div class="param">
@@ -407,21 +418,63 @@ const modelSizeInfo = computed(() => {
   return s > 0 ? s.toFixed(1) : '—';
 });
 onMounted(() => refreshAudioMaxRange());
-const audioRangePct = (v) => {
-  const max = audioMaxRange.value;
-  return ((Math.max(1, Math.min(v, max)) - 1) / (max - 1)) * 100;
+
+// 线性刻度：位置与米数成正比
+const posPct = (v) => {
+  const min = 1;
+  const max = Math.max(audioMaxRange.value, 2);
+  return Math.max(0, Math.min(100, ((Math.max(v, 1) - min) / (max - min)) * 100));
 };
+const valueAtPct = (pct) => {
+  const min = 1;
+  const max = Math.max(audioMaxRange.value, 2);
+  const t = Math.max(0, Math.min(100, pct)) / 100;
+  return Math.round(min + t * (max - min));
+};
+
+const dualRangeEl = ref(null);
+const refThumbStyle = computed(() => {
+  const ac = event.value?.audioContent;
+  if (!ac) return { left: '0%' };
+  const ref = Math.min(ac.refDistance ?? 1, (ac.maxDistance ?? 30) - 1);
+  return { left: posPct(ref) + '%' };
+});
+const maxThumbStyle = computed(() => {
+  const ac = event.value?.audioContent;
+  if (!ac) return { left: '0%' };
+  return { left: posPct(ac.maxDistance ?? 30) + '%' };
+});
 const dualRangeTrackStyle = computed(() => {
   const ac = event.value?.audioContent;
   if (!ac) return {};
   const max = ac.maxDistance ?? 30;
   const ref = Math.min(ac.refDistance ?? 1, max - 1);
-  const maxP = audioRangePct(max);
-  const refP = audioRangePct(ref);
+  const maxP = posPct(max);
+  const refP = posPct(ref);
   return {
     background: `linear-gradient(90deg, #22c55e 0%, #22c55e ${refP}%, #f59e0b ${refP}%, #f59e0b ${maxP}%, #e6e6e4 ${maxP}%, #e6e6e4 100%)`
   };
 });
+
+// 拖动滑块：按对数刻度把指针位置换算成米
+const startThumbDrag = (which, e) => {
+  const el = dualRangeEl.value;
+  if (!el) return;
+  const rect = el.getBoundingClientRect();
+  const move = (ev) => {
+    const x = ev.clientX - rect.left;
+    const pct = (x / rect.width) * 100;
+    const v = valueAtPct(pct);
+    if (which === 'max') onMaxDistance(v);
+    else onRefDistance(v);
+  };
+  const up = () => {
+    document.removeEventListener('mousemove', move);
+    document.removeEventListener('mouseup', up);
+  };
+  document.addEventListener('mousemove', move);
+  document.addEventListener('mouseup', up);
+};
 
 // 外端：最大半径。若把最大半径拖到 ≤ 参考距离，则参考距离跟随收缩，保证 ref < max
 const onMaxDistance = (v) => {
@@ -846,8 +899,34 @@ const doConfirm = () => {
 }
 
 // 双端范围滑块：内绿端=参考距离，外红端=最大半径
+.dual-range-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dual-num {
+  width: 64px;
+  flex: none;
+  padding: 4px 6px;
+  font-size: 12px;
+  font-family: 'SF Mono', Menlo, Consolas, monospace;
+  border: 1px solid #d6d6d3;
+  border-radius: 4px;
+  background: #fff;
+  color: #1a1a1a;
+  text-align: center;
+}
+.dual-num:focus {
+  outline: none;
+  border-color: #1a1a1a;
+}
+.dual-num-ref { border-color: #22c55e; }
+.dual-num-max { border-color: #ff3b5c; }
+
 .dual-range {
   position: relative;
+  flex: 1;
   height: 28px;
   user-select: none;
   touch-action: none;
@@ -901,6 +980,21 @@ const doConfirm = () => {
 .dual-max::-moz-range-thumb { background: #ff3b5c; }
 .dual-ref::-moz-range-thumb { background: #22c55e; }
 
+.dual-thumb {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+  z-index: 2;
+}
+.dual-thumb-ref { background: #22c55e; }
+.dual-thumb-max { background: #ff3b5c; }
+
 .dual-legend {
   display: flex;
   gap: 12px;
@@ -920,8 +1014,6 @@ const doConfirm = () => {
 
 .param-val .v-ref { color: #22c55e; }
 .param-val .v-max { color: #ff3b5c; }
-
-// 音频范围图例：对应场景中实时显示的球体
 .range-legend {
   display: flex;
   flex-direction: column;
