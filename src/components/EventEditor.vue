@@ -77,12 +77,28 @@
             <!-- Q&A -->
             <div v-show="event.type === 3" class="tab-pane">
               <div class="field">
-                <label>音频地址</label>
-                <input
-                  type="text"
-                  :value="event.seniorContent.audioUrl"
-                  @input="(e) => updateSenior('audioUrl', e.target.value)"
-                />
+                <label>音频地址（可选）</label>
+                <div class="audio-row">
+                  <input
+                    type="text"
+                    placeholder="粘贴音频地址，或点右侧上传"
+                    :value="event.seniorContent.audioUrl"
+                    @input="(e) => updateSenior('audioUrl', e.target.value)"
+                  />
+                  <input
+                    ref="seniorAudioFileInput"
+                    type="file"
+                    :accept="audioAccept"
+                    style="display: none"
+                    @change="onSeniorAudioFilePicked"
+                  />
+                  <button class="ghost small" @click="seniorAudioFileInput?.click()" :disabled="seniorAudioUploading">
+                    {{ seniorAudioUploading ? '上传中…' : '上传' }}
+                  </button>
+                  <button v-if="event.seniorContent.audioUrl" class="ghost small" @click="updateSenior('audioUrl', '')">
+                    移除
+                  </button>
+                </div>
               </div>
               <div class="field">
                 <label>问答列表</label>
@@ -116,9 +132,9 @@
                 <div class="audio-row">
                   <input
                     type="text"
-                    placeholder="尚未选择音频"
-                    readonly
+                    placeholder="粘贴音频地址，或点右侧上传"
                     :value="event.audioContent.url || ''"
+                    @input="(e) => updateAudio('url', e.target.value)"
                   />
                   <input
                     ref="audioFileInput"
@@ -128,7 +144,7 @@
                     @change="onAudioFilePicked"
                   />
                   <button class="ghost small" @click="pickAudioFile" :disabled="audioUploading">
-                    {{ audioUploading ? '上传中…' : (event.audioContent.url ? '更换' : '选择文件') }}
+                    {{ audioUploading ? '上传中…' : '上传' }}
                   </button>
                   <button v-if="event.audioContent.url" class="ghost small" @click="clearAudioFile">
                     移除
@@ -363,6 +379,29 @@ const clearAudioFile = () => {
   bus.value?.updatePendingEvent({
     audioContent: { url: '', name: '' }
   });
+};
+
+// 问答 tab 的音频上传：与 type=4 音频事件共用同一套校验 / 上传逻辑
+const seniorAudioFileInput = ref(null);
+const seniorAudioUploading = ref(false);
+const onSeniorAudioFilePicked = async (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+  const err = validateAudioFile(file);
+  if (err) {
+    dialog.alert(err, { title: '音频文件不支持' });
+    return;
+  }
+  seniorAudioUploading.value = true;
+  try {
+    const meta = await uploadAudioFile(file);
+    updateSenior('audioUrl', meta.url);
+  } catch (err) {
+    dialog.alert(err.message || '上传失败', { title: '上传失败' });
+  } finally {
+    seniorAudioUploading.value = false;
+  }
 };
 
 const handleTabChange = (v) => bus.value?.updatePendingEvent({ type: Number(v) });

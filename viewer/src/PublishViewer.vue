@@ -193,10 +193,16 @@ const handleClick = (e) => {
 
 const handleNodeClick = (hit) => {
   const target = hit.sprite || hit.node;
-  const { jumpContent, seniorContent, modalContent } = target.userData || {};
+  const { jumpContent, seniorContent, modalContent, audioContent } = target.userData || {};
   const isModal = modalContent && (modalContent.text || modalContent.title);
   const isSenior = seniorContent?.questionList?.length;
   const isJump = jumpContent?.toSceneId;
+  // 3D 音频事件：autoplay=false 时点击节点才触发播放
+  // （autoplay=true 已由 unlockAudio 在进场景时自动播放，此处不重复触发）
+  const isAudio = audioContent?.url;
+  if (isAudio && !audioContent.autoplay) {
+    viewerRef.value?.playAudioEvent?.(target.userData.nodeName);
+  }
   // 弹窗：icon 固定移到屏幕左侧（弹窗居中）；问答：icon 尽量不动，列表在 icon 周围散开
   if (isModal) viewerRef.value?.focusObjectForModal?.(target);
   if (isModal) triggerModal(modalContent);

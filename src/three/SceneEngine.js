@@ -42,6 +42,11 @@ export default class SceneEngine {
     // sound: THREE.PositionalAudio；source: 节点对象 / Vector3；
     // autoplay 为 true 时进入预览即开始播放，距离由 PannerNode 自动衰减。
     this.audioEvents = new Map();
+    // 待解锁的 autoplay 音频：浏览器冷启动时 AudioContext 处于 suspended，
+    // 此时直接 play() 会被静音且 three.js 仍会把 isPlaying 置为 true，
+    // 导致后续 unlockAudio 误判「已在播放」而跳过 → 永远不出声。
+    // 因此 autoplay 的播放延后到首次用户手势（unlockAudio）再真正执行。
+    this._pendingAutoPlays = new Set();
     // 全局 AudioListener：跟随相机，所有 PositionalAudio 共享一个监听器
     this.audioListener = null;
     this.pickType = 0;
@@ -578,6 +583,7 @@ export default class SceneEngine {
       }
     });
     this.audioEvents.clear();
+    this._pendingAutoPlays.clear();
   }
 
   /**
@@ -653,10 +659,11 @@ export default class SceneEngine {
       (buffer) => {
         sound.setBuffer(buffer);
         if (audioContent.autoplay !== false) {
-          // autoplay 策略：很多浏览器对未交互页面的自动播放静音，
-          // 因此真正自动播放由用户首次点击 / 移动后再启动（见 Preview.vue / PublishViewer.vue）
-          // 这里只负责绑定尝试播放的逻辑，避免冷启动直接 noop
-          this._tryPlayPositional(sound);
+          // autoplay 策略：冷启动时 AudioContext 处于 suspended，直接 play()
+          // 会被浏览器静音，且 three.js 仍会把 isPlaying 置为 true（见 Audio.play），
+          // 导致之后 unlockAudio 判断「已在播放」而跳过重试。
+          // 因此这里只登记为「待解锁播放」，真正的 play 交给首次用户手势后的 unlockAudio。
+          this._pendingAutoPlays.add(sound);
         }
       },
       undefined,
@@ -667,10 +674,22 @@ export default class SceneEngine {
   }
 
   /**
-   * 尝试播放 PositionalAudio：吞掉 Promise 拒绝（autoplay 受限时浏览器会拒绝），
-   * 同时维持播放锁定：浏览器 / 系统首次手势后再调用一次即可解锁。
+   * 尝试播放 PositionalAudio：
+   * - 若 AudioContext 处于 suspended（自动播放策略），先尝试 resume()，
+   *   浏览器只允许在用户手势下将其恢复为 running；非手势下 resume 会返回 rejected Promise，被吞掉。
+   * - 播放的 Promise 拒绝（仍被策略限制）同样吞掉，等待下一次手势重试。
    */
   _tryPlayPositional(sound) {
+    if (!sound) return;
+    const ctx = sound.context;
+    if (ctx && ctx.state === 'suspended') {
+      try {
+        const r = ctx.resume();
+        if (r && typeof r.then === 'function') r.catch(() => {});
+      } catch (_) {
+        /* ignore */
+      }
+    }
     try {
       const p = sound.play();
       if (p && typeof p.catch === 'function') p.catch(() => {});
@@ -680,15 +699,28 @@ export default class SceneEngine {
   }
 
   /**
-   * 由页面交互（用户点击 / 移动）解锁音频：尝试播放所有 autoplay 事件源。
+   * 由页面交互（用户点击 / 移动）解锁音频：
+   * 先恢复 AudioContext，再播放所有「待解锁的 autoplay 音频」。
    * 仅在 preview 模式生效；编辑器内不会主动播音频。
    */
   unlockAudio() {
     if (this.mode !== 'preview') return;
-    this.audioEvents.forEach(({ sound }) => {
+    // 先恢复 AudioContext：浏览器只允许在用户手势下进入 running 状态
+    if (this.audioListener && this.audioListener.context) {
+      const ctx = this.audioListener.context;
+      if (ctx.state === 'suspended') {
+        try {
+          const r = ctx.resume();
+          if (r && typeof r.then === 'function') r.catch(() => {});
+        } catch (_) {
+          /* ignore */
+        }
+      }
+    }
+    // 播放所有待解锁的 autoplay 音频（buffer 未加载完的保留在集合中，下次手势重试）
+    this._pendingAutoPlays.forEach((sound) => {
       if (!sound || !sound.buffer) return;
-      // 已经在播放就跳过
-      if (sound.isPlaying) return;
+      this._pendingAutoPlays.delete(sound);
       this._tryPlayPositional(sound);
     });
   }
@@ -1478,11 +1510,13 @@ export default class SceneEngine {
   }
 
   _hasEvent(userData = {}) {
-    const { jumpContent, seniorContent, modalContent } = userData;
+    const { jumpContent, seniorContent, modalContent, audioContent } = userData;
     return Boolean(
       (modalContent && (modalContent.text || modalContent.title)) ||
       (jumpContent && jumpContent.toSceneId) ||
-      (seniorContent && seniorContent.questionList && seniorContent.questionList.length)
+      (seniorContent && seniorContent.questionList && seniorContent.questionList.length) ||
+      // type=4 3D 音频事件：带 url 即可被拾取（用于 autoplay=false 时点击节点触发播放）
+      (audioContent && audioContent.url)
     );
   }
 
