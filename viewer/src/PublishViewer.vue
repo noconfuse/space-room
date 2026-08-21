@@ -14,6 +14,7 @@
         <span class="sep">/</span>
         <span class="scene">{{ currentScene.name }}</span>
       </div>
+      <button v-if="!showGuide" class="help-btn" @click="showGuide = true" title="操作指南">?</button>
     </div>
 
     <!-- 弹窗（与问答面板共享遮罩与居中样式） -->
@@ -71,12 +72,47 @@
 
     <!-- 加载失败（snapshot.json 缺失或结构异常） -->
     <div v-if="error" class="error">{{ error }}</div>
+
+    <!-- 首次漫游操作引导（localStorage 永久记住） -->
+    <ControlGuide v-if="showGuide" @dismiss="dismissGuide" />
+
+    <!-- 移动端双摇杆 -->
+    <VirtualJoystick
+      v-if="isMobile()"
+      :enabled="!isModalOpen"
+      @move="onJoystickMove"
+      @look="onJoystickLook"
+    />
+    <!-- 移动端竖屏提示 -->
+    <div v-if="isMobile() && isPortrait && !landscapeDismissed" class="landscape-hint">
+      <span>建议横屏体验</span>
+      <button @click="landscapeDismissed = true">知道了</button>
+    </div>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import SceneViewer from '@/components/SceneViewer.vue';
+import ControlGuide from '@/components/ControlGuide.vue';
+import VirtualJoystick from '@/components/VirtualJoystick.vue';
+import { isMobile } from '@/three/utils';
+
+const GUIDE_KEY = 'spaceroam_guide_seen';
+const showGuide = ref(false);
+const landscapeDismissed = ref(false);
+const isPortrait = ref(false);
+const updatePortrait = () => {
+  isPortrait.value = window.innerHeight > window.innerWidth;
+};
+const dismissGuide = () => {
+  showGuide.value = false;
+  try {
+    localStorage.setItem(GUIDE_KEY, '1');
+  } catch (e) {}
+};
+const onJoystickMove = ({ x, y }) => viewerRef.value?.setJoystick?.('move', x, y);
+const onJoystickLook = ({ x, y }) => viewerRef.value?.setJoystick?.('look', x, y);
 
 // 独立 viewer：所有状态本地维护，数据来自 ./snapshot.json，不依赖任何后端接口
 const snapshot = ref(null);
@@ -130,6 +166,12 @@ onMounted(async () => {
   };
   window.addEventListener('keydown', unlockOnGesture, { once: true });
   window.addEventListener('mousemove', unlockOnGesture, { once: true });
+  // 首次漫游引导：localStorage 永久记住，只在首次展示
+  try {
+    if (!localStorage.getItem(GUIDE_KEY)) showGuide.value = true;
+  } catch (e) {}
+  updatePortrait();
+  window.addEventListener('resize', updatePortrait);
   try {
     const res = await fetch('./snapshot.json', { cache: 'no-cache' });
     if (!res.ok) throw new Error(`快照加载失败（${res.status}）`);
@@ -158,6 +200,10 @@ onMounted(async () => {
 
 onUnmounted(() => {
   window.removeEventListener('click', handleClick);
+  window.removeEventListener('resize', updatePortrait);
+  // 离开时复位摇杆，避免残留输入
+  viewerRef.value?.setJoystick?.('move', 0, 0);
+  viewerRef.value?.setJoystick?.('look', 0, 0);
 });
 
 const handleEngineReady = (e) => {
@@ -184,7 +230,7 @@ watch(currentSceneId, () => engine && loadScene());
 
 const handleClick = (e) => {
   if (!engine) return;
-  if (e.target.closest('.topbar, .scene-switch, .modal-mask, .loading')) return;
+  if (e.target.closest('.topbar, .scene-switch, .modal-mask, .loading, .vjoy, .help-btn, .landscape-hint, .guide-mask')) return;
   // 首次点击：尝试解锁音频（autoplay 限制需要用户交互后才会生效）
   viewerRef.value?.unlockAudio?.();
   const hit = viewerRef.value?.pickNode?.(e.clientX, e.clientY);
@@ -267,6 +313,50 @@ const handleLoadProgress = (d) => {
   overflow: hidden;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
   color: #fff;
+}
+
+.help-btn {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+
+  &:hover { background: rgba(0, 0, 0, 0.7); }
+}
+
+.landscape-hint {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: 20px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 13px;
+}
+.landscape-hint button {
+  border: none;
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  border-radius: 12px;
+  padding: 2px 10px;
+  font-size: 12px;
+  cursor: pointer;
 }
 
 .topbar {

@@ -567,6 +567,8 @@ export default class SceneEngine {
       () => InteractSprite.updateStick()
     );
     this.controls.setEyeHeight(this.getEyeHeight());
+    // 摇杆移动速度按模型尺寸缩放（用 sqrt 亚线性，避免超大模型移动过快），保证手感一致
+    this.controls.setMoveSpeed(Math.max(Math.sqrt(this.getModelSize()) * 1.0, 0.8));
 
     // 注册事件精灵
     this._registerEvents(config.eventList || {});
@@ -2002,9 +2004,13 @@ export default class SceneEngine {
 
   // ============= 渲染循环 =============
 
-  _animate = () => {
+  _animate = (time) => {
+    // 帧间隔（秒），用于摇杆移动/环顾的增量计算
+    const delta = this._lastFrameTime ? (time - this._lastFrameTime) / 1000 : 0.016;
+    this._lastFrameTime = time;
     if (this.mode === 'preview') {
       TWEEN.update();
+      this.controls?.update?.(delta);
     }
     // 编辑器/预览都要刷新交互精灵（编辑器里是音乐图标）的位置与朝向
     InteractSprite.updateStick();

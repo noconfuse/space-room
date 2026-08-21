@@ -113,7 +113,8 @@ defineExpose({
   // 音频解锁入口：用户首次交互时由 preview 调用，解除浏览器的 autoplay 限制
   unlockAudio: () => engine?.unlockAudio?.(),
   playAudioEvent: (key) => engine?.playAudioEvent?.(key),
-  stopAudioEvent: (key) => engine?.stopAudioEvent?.(key)
+  stopAudioEvent: (key) => engine?.stopAudioEvent?.(key),
+  setJoystick: (kind, x, y) => engine?.controls?.setJoystick?.(kind, x, y)
 });
 </script>
 

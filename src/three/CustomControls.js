@@ -20,6 +20,10 @@ export default class CustomControls {
   _enabled = true;
   onMove = () => {};
   moveTween;
+  // 虚拟摇杆状态：move=移动，look=环顾
+  _joystick = { move: { x: 0, y: 0 }, look: { x: 0, y: 0 } };
+  moveSpeed = 1.5;
+  groundBox;
 
   constructor(camera, renderer, scene, ground, onMove) {
     this.camera = camera;
@@ -29,11 +33,79 @@ export default class CustomControls {
     this.onMove = onMove;
     this.raycaster = new THREE.Raycaster();
     this.eyeHeight = 1.7;
+    this.groundBox = new THREE.Box3().setFromObject(ground);
     this.initEvents();
   }
 
   setEyeHeight(h) {
     this.eyeHeight = h;
+  }
+
+  /** 设置摇杆移动速度（按模型尺寸缩放） */
+  setMoveSpeed(s) {
+    this.moveSpeed = s;
+  }
+
+  /** 接收虚拟摇杆输入：kind = 'move' | 'look'，x/y 归一化 -1..1 */
+  setJoystick(kind, x, y) {
+    if (!this._joystick[kind]) return;
+    this._joystick[kind].x = x;
+    this._joystick[kind].y = y;
+  }
+
+  /**
+   * 每帧更新：根据摇杆输入移动 / 环顾。
+   * 由 SceneEngine 在动画循环中调用。
+   */
+  update(delta) {
+    if (!this._enabled) return;
+    const dt = Math.min(delta || 0.016, 0.05);
+    const { move, look } = this._joystick;
+
+    // 右摇杆：环顾（yaw/pitch）
+    if (look.x || look.y) {
+      const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+      euler.setFromQuaternion(this.camera.quaternion);
+      euler.y -= look.x * 1.6 * dt;
+      euler.x += look.y * 1.6 * dt;
+      euler.x = Math.max(this.minPolarAngle, Math.min(this.maxPolarAngle, euler.x));
+      this.camera.quaternion.setFromEuler(euler);
+    }
+
+    // 左摇杆：移动（前进/后退 + 左右平移）
+    if (move.x || move.y) {
+      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+      forward.y = 0;
+      forward.normalize();
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
+      right.y = 0;
+      right.normalize();
+      const dir = new THREE.Vector3()
+        .addScaledVector(forward, -move.y)
+        .addScaledVector(right, move.x);
+      if (dir.lengthSq() > 0) dir.normalize();
+      this.camera.position.addScaledVector(dir, this.moveSpeed * dt);
+
+      // 钳制在漫游表面范围内
+      if (this.groundBox) {
+        this.camera.position.x = Math.max(
+          this.groundBox.min.x,
+          Math.min(this.groundBox.max.x, this.camera.position.x)
+        );
+        this.camera.position.z = Math.max(
+          this.groundBox.min.z,
+          Math.min(this.groundBox.max.z, this.camera.position.z)
+        );
+      }
+
+      // 沿地面贴合：向下射线求地面高度，保持人眼高度
+      this.raycaster.set(this.camera.position, new THREE.Vector3(0, -1, 0));
+      const hits = this.raycaster.intersectObject(this.ground, true);
+      if (hits.length) {
+        this.camera.position.y = hits[0].point.y + this.eyeHeight;
+      }
+      this.onMove();
+    }
   }
 
   set enabled(b) {
