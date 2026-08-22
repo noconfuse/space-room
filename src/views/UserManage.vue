@@ -10,6 +10,7 @@
         </router-link>
         <nav class="nav">
           <router-link to="/">首页</router-link>
+          <router-link to="/admin/projects">项目管理</router-link>
           <router-link to="/about">关于</router-link>
           <a class="nav-link" @click="handleLogout">退出登录</a>
         </nav>

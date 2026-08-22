@@ -1,7 +1,11 @@
 import { Router } from 'express';
 import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import db from '../db.js';
 import { authRequired, adminRequired } from '../middleware/auth.js';
+import { UPLOAD_DIR } from './upload.js';
+import { PUBLISHED_DIR } from './publish.js';
 
 const router = Router();
 
@@ -23,6 +27,51 @@ function countScenesEvents(data) {
     events += Object.keys(scene?.eventList || {}).length;
   });
   return { sceneCount: scenes, eventCount: events };
+}
+
+/** 目录统计：总大小（字节）+ 文件清单（含每个文件大小） */
+function dirInfo(absDir) {
+  if (!absDir || !fs.existsSync(absDir)) return null;
+  let size = 0;
+  const files = [];
+  const walk = (dir, rel = '') => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      const relPath = rel ? `${rel}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) walk(full, relPath);
+      else {
+        const s = fs.statSync(full).size;
+        size += s;
+        files.push({ name: relPath, size: s });
+      }
+    }
+  };
+  walk(absDir);
+  return { size, fileCount: files.length, files };
+}
+
+/** 从工作空间数据中收集引用的上传资源目录（/uploads/<id>/...） */
+function collectResourceDirs(data) {
+  const seen = new Set();
+  const dirs = [];
+  const addUrl = (url) => {
+    if (typeof url === 'string' && url.startsWith('/uploads/')) {
+      const seg = url.split('/');
+      if (seg.length >= 3 && !seen.has(seg[2])) {
+        seen.add(seg[2]);
+        dirs.push({ dir: seg[2], rel: seg.slice(3).join('/') });
+      }
+    }
+  };
+  Object.values(data?.sceneConfig || {}).forEach((scene) => {
+    addUrl(scene?.modelLinkUrl);
+    addUrl(scene?.hdrPic);
+    Object.values(scene?.eventList || {}).forEach((event) => {
+      addUrl(event?.seniorContent?.audioUrl);
+      addUrl(event?.audioContent?.url);
+    });
+  });
+  return dirs;
 }
 
 /** 行 -> 卡片元信息 */
@@ -79,6 +128,66 @@ router.get('/public/:id', (req, res) => {
 // ============ 登录接口 ============
 
 router.use(authRequired);
+
+/**
+ * GET /api/workspaces/admin  （仅管理员）
+ * 返回所有用户的项目，含作者信息、项目引用的资源目录、发布链接与发布产物目录。
+ * -> { workspaces: [...] }
+ */
+router.get('/admin', adminRequired, (req, res) => {
+  const rows = db
+    .prepare(
+      `SELECT w.*, u.username AS owner_username
+       FROM workspaces w JOIN users u ON u.id = w.owner_id
+       ORDER BY w.updated_at DESC`
+    )
+    .all();
+  const pubs = db
+    .prepare('SELECT workspace_id, slug, version, published_at AS publishedAt FROM published')
+    .all();
+  const pubMap = new Map(pubs.map((p) => [p.workspace_id, p]));
+
+  const projects = rows.map((row) => {
+    const data = parseData(row.data);
+    const resources = collectResourceDirs(data).map(({ dir, rel }) => {
+      const info = dirInfo(path.join(UPLOAD_DIR, dir));
+      return {
+        dir,
+        file: rel,
+        url: `/uploads/${dir}/${rel}`,
+        ...(info || { size: 0, fileCount: 0, files: [] })
+      };
+    });
+    const pub = pubMap.get(row.id);
+    const { sceneCount, eventCount } = countScenesEvents(row.data);
+    return {
+      id: row.id,
+      name: row.name,
+      desc: row.desc,
+      ownerId: row.owner_id,
+      ownerUsername: row.owner_username,
+      isFeatured: !!row.is_featured,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      sceneCount,
+      eventCount,
+      resources,
+      resourcesTotalSize: resources.reduce((s, r) => s + (r.size || 0), 0),
+      published: pub
+        ? {
+            slug: pub.slug,
+            url: `/pub/${pub.slug}/`,
+            version: pub.version,
+            publishedAt: pub.publishedAt,
+            dir: pub.slug,
+            ...dirInfo(path.join(PUBLISHED_DIR, pub.slug))
+          }
+        : null
+    };
+  });
+
+  res.json({ projects });
+});
 
 /**
  * GET /api/workspaces -> { workspaces: [...] }

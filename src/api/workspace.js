@@ -21,5 +21,7 @@ export const workspaceApi = {
   unpublish: (id) => request(`/workspaces/${id}/publish`, { method: 'DELETE' }),
   restoreFromPublished: (id) =>
     request(`/workspaces/${id}/publish/restore`, { method: 'POST' }),
-  getPublished: (slug) => request(`/public/${slug}`, { auth: false })
+  getPublished: (slug) => request(`/public/${slug}`, { auth: false }),
+  // 管理员：查看所有用户的项目（含资源目录 / 发布链接 / 发布产物目录）
+  adminProjects: () => request('/workspaces/admin')
 };

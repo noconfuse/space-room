@@ -37,6 +37,7 @@
                   </div>
                   <div class="dropdown-divider"></div>
                   <router-link v-if="authStore.isAdmin" to="/admin/users" class="dropdown-action primary">用户管理</router-link>
+                  <router-link v-if="authStore.isAdmin" to="/admin/projects" class="dropdown-action primary">项目管理</router-link>
                   <a class="dropdown-action" @click="handleLogout">退出登录</a>
                 </div>
               </transition>

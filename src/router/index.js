@@ -49,6 +49,12 @@ const routes = [
     name: 'UserManage',
     component: () => import('@/views/UserManage.vue'),
     meta: { title: '用户管理' }
+  },
+  {
+    path: '/admin/projects',
+    name: 'AdminProjects',
+    component: () => import('@/views/AdminProjects.vue'),
+    meta: { title: '项目管理' }
   }
 ];
 
