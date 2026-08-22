@@ -29,8 +29,18 @@
           v-model="keyword"
           class="search-input"
           type="text"
-          placeholder="搜索项目名称 / 作者…"
+          placeholder="搜索项目名称…"
         />
+        <select v-model="ownerFilter" class="search-input select" title="按作者筛选">
+          <option value="">全部作者</option>
+          <option v-for="o in owners" :key="o" :value="o">{{ o }}</option>
+        </select>
+        <select v-model="statusFilter" class="search-input select" title="按状态筛选">
+          <option value="">全部状态</option>
+          <option value="featured">内置展示</option>
+          <option value="published">已发布</option>
+          <option value="unpublished">未发布</option>
+        </select>
         <span v-if="loading" class="search-hint">加载中…</span>
         <span v-else class="search-hint">共 {{ filtered.length }} 个项目</span>
       </div>
@@ -129,16 +139,25 @@ const authStore = useAuthStore();
 
 const projects = ref([]);
 const keyword = ref('');
+const ownerFilter = ref('');
+const statusFilter = ref('');
 const loading = ref(false);
+
+// 所有项目作者，用于「按作者筛选」下拉
+const owners = computed(() =>
+  [...new Set(projects.value.map((p) => p.ownerUsername).filter(Boolean))].sort()
+);
 
 const filtered = computed(() => {
   const kw = keyword.value.trim().toLowerCase();
-  if (!kw) return projects.value;
-  return projects.value.filter(
-    (p) =>
-      (p.name || '').toLowerCase().includes(kw) ||
-      (p.ownerUsername || '').toLowerCase().includes(kw)
-  );
+  return projects.value.filter((p) => {
+    if (kw && !(p.name || '').toLowerCase().includes(kw)) return false;
+    if (ownerFilter.value && p.ownerUsername !== ownerFilter.value) return false;
+    if (statusFilter.value === 'featured' && !p.isFeatured) return false;
+    if (statusFilter.value === 'published' && !p.published) return false;
+    if (statusFilter.value === 'unpublished' && p.published) return false;
+    return true;
+  });
 });
 
 const shortTime = (t) => {
@@ -194,7 +213,7 @@ onMounted(async () => {
 
 <style lang="scss" scoped>
 .admin-page {
-  min-height: 100%;
+  height: 100%;
   overflow-y: auto;
   background:
     radial-gradient(ellipse at 20% 0%, rgba(34, 211, 238, 0.08) 0%, transparent 50%),
@@ -323,6 +342,22 @@ onMounted(async () => {
     font-size: 12px;
     color: rgba(230, 237, 247, 0.4);
   }
+}
+
+.search-bar .select {
+  max-width: 180px;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  padding-right: 28px;
+  background-image: url("data:image/svg+xml,%3Csvg width='10' height='6' viewBox='0 0 10 6' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%2388a0b8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+}
+
+.search-bar .select option {
+  color: #1a1a1a;
+  background: #fff;
 }
 
 .project-list {

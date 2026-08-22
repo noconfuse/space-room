@@ -179,7 +179,7 @@ onMounted(async () => {
 
 <style lang="scss" scoped>
 .admin-page {
-  min-height: 100%;
+  height: 100%;
   overflow-y: auto;
   background:
     radial-gradient(ellipse at 20% 0%, rgba(34, 211, 238, 0.08) 0%, transparent 50%),
