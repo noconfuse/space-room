@@ -15,6 +15,11 @@
         <span class="scene">{{ currentScene.name }}</span>
       </div>
       <button v-if="!showGuide" class="help-btn" @click="showGuide = true" title="操作指南">?</button>
+      <button class="fs-btn" @click="toggleFullscreen" :title="fullscreen ? '退出全屏' : '全屏'" :class="{ on: fullscreen }">
+        <svg viewBox="0 0 24 24" width="15" height="15">
+          <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
     </div>
 
     <!-- 弹窗（与问答面板共享遮罩与居中样式） -->
@@ -97,9 +102,15 @@ import SceneViewer from '@/components/SceneViewer.vue';
 import ControlGuide from '@/components/ControlGuide.vue';
 import VirtualJoystick from '@/components/VirtualJoystick.vue';
 import { isMobile } from '@/three/utils';
+import {
+  isFullscreen,
+  toggleFullscreen,
+  onFullscreenChange
+} from '@/utils/fullscreen';
 
 const GUIDE_KEY = 'spaceroam_guide_seen';
 const showGuide = ref(false);
+const fullscreen = ref(isFullscreen());
 const landscapeDismissed = ref(false);
 const isPortrait = ref(false);
 const updatePortrait = () => {
@@ -172,6 +183,8 @@ onMounted(async () => {
   } catch (e) {}
   updatePortrait();
   window.addEventListener('resize', updatePortrait);
+  // 全屏状态同步（进入全屏隐藏浏览器地址栏，横屏漫游腾出空间）
+  fullscreenOff = onFullscreenChange((on) => (fullscreen.value = on));
   try {
     const res = await fetch('./snapshot.json', { cache: 'no-cache' });
     if (!res.ok) throw new Error(`快照加载失败（${res.status}）`);
@@ -198,9 +211,13 @@ onMounted(async () => {
   }
 });
 
+let fullscreenOff = null;
+
 onUnmounted(() => {
   window.removeEventListener('click', handleClick);
   window.removeEventListener('resize', updatePortrait);
+  fullscreenOff?.();
+  fullscreenOff = null;
   // 离开时复位摇杆，避免残留输入
   viewerRef.value?.setJoystick?.('move', 0, 0);
   viewerRef.value?.setJoystick?.('look', 0, 0);
@@ -332,6 +349,27 @@ const handleLoadProgress = (d) => {
   backdrop-filter: blur(8px);
 
   &:hover { background: rgba(0, 0, 0, 0.7); }
+}
+
+.fs-btn {
+  position: absolute;
+  right: 38px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+
+  &:hover { background: rgba(0, 0, 0, 0.7); }
+  &.on { background: rgba(255, 255, 255, 0.85); color: #111; }
 }
 
 .landscape-hint {

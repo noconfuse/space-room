@@ -9,20 +9,27 @@
 
     <!-- 顶部信息 -->
     <div class="topbar">
-      <router-link to="/" class="back">←</router-link>
+      <button class="back" @click="goBack">←</button>
       <div class="info">
         <span class="city">{{ sceneStore.currentCity?.name }}</span>
         <span class="sep">/</span>
         <span class="scene">{{ currentScene.name }}</span>
       </div>
-      <router-link
-        v-if="!isPublished"
-        :to="{ name: 'Editor', params: { id: route.params.id } }"
-        class="editor-link"
-      >
-        编辑
-      </router-link>
-      <button v-if="!showGuide" class="help-btn" @click="showGuide = true" title="操作指南">?</button>
+      <div class="topbar-right">
+        <router-link
+          v-if="!isPublished"
+          :to="{ name: 'Editor', params: { id: route.params.id } }"
+          class="editor-link"
+        >
+          编辑
+        </router-link>
+        <button v-if="!showGuide" class="help-btn" @click="showGuide = true" title="操作指南">?</button>
+        <button class="fs-btn" @click="toggleFullscreen" :title="fullscreen ? '退出全屏' : '全屏'" :class="{ on: fullscreen }">
+          <svg viewBox="0 0 24 24" width="15" height="15">
+            <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
     </div>
 
     <!-- 弹窗（与问答面板共享遮罩与居中样式） -->
@@ -111,6 +118,11 @@ import { useSceneStore } from '@/store/scene';
 import { useAuthStore } from '@/store/auth';
 import { workspaceApi } from '@/api/workspace';
 import { dialog } from '@/utils/dialog';
+import {
+  isFullscreen,
+  toggleFullscreen,
+  onFullscreenChange
+} from '@/utils/fullscreen';
 import SceneViewer from '@/components/SceneViewer.vue';
 import ControlGuide from '@/components/ControlGuide.vue';
 import VirtualJoystick from '@/components/VirtualJoystick.vue';
@@ -145,6 +157,7 @@ const questionInfo = ref({ question: [], show: false });
 
 const loading = ref(false);
 const loadingText = ref('城市构建中');
+const fullscreen = ref(isFullscreen());
 
 const currentScene = computed(() => sceneStore.currentScene || {});
 const currentSceneIndex = computed(() =>
@@ -180,6 +193,8 @@ onMounted(() => {
   } catch (e) {}
   updatePortrait();
   window.addEventListener('resize', updatePortrait);
+  // 全屏状态同步（进入全屏隐藏浏览器地址栏，横屏漫游腾出空间）
+  fullscreenOff = onFullscreenChange((on) => (fullscreen.value = on));
 });
 
 watch(
@@ -232,13 +247,26 @@ const loadPublished = async (slug) => {
   }
 };
 
+let fullscreenOff = null;
+
 onUnmounted(() => {
   window.removeEventListener('click', handleClick);
   window.removeEventListener('resize', updatePortrait);
+  fullscreenOff?.();
+  fullscreenOff = null;
   // 离开时复位摇杆，避免残留输入
   viewerRef.value?.setJoystick?.('move', 0, 0);
   viewerRef.value?.setJoystick?.('look', 0, 0);
 });
+
+// 返回上一页（从编辑器进入预览时回到编辑器；无历史时回首页）
+const goBack = () => {
+  if (window.history.length > 1) {
+    router.back();
+  } else {
+    router.push('/');
+  }
+};
 
 const handleEngineReady = (e) => {
   engine = e;
@@ -354,10 +382,6 @@ const handleLoadProgress = (d) => {
 }
 
 .help-btn {
-  position: absolute;
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
   width: 30px;
   height: 30px;
   border-radius: 50%;
@@ -370,6 +394,23 @@ const handleLoadProgress = (d) => {
   backdrop-filter: blur(8px);
 
   &:hover { background: rgba(0, 0, 0, 0.7); }
+}
+
+.fs-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+
+  &:hover { background: rgba(0, 0, 0, 0.7); }
+  &.on { background: rgba(255, 255, 255, 0.85); color: #111; }
 }
 
 .landscape-hint {
@@ -405,12 +446,16 @@ const handleLoadProgress = (d) => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  /* 给右上角 help 按钮留出空间，避免与右侧内容重叠 */
-  padding-right: 40px;
   z-index: 50;
   pointer-events: none;
 
   > * { pointer-events: auto; }
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .back {
@@ -425,6 +470,8 @@ const handleLoadProgress = (d) => {
   color: #fff;
   text-decoration: none;
   font-size: 16px;
+  font-family: inherit;
+  cursor: pointer;
   backdrop-filter: blur(8px);
   transition: background 0.15s;
 
@@ -432,6 +479,9 @@ const handleLoadProgress = (d) => {
 }
 
 .info {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -441,6 +491,7 @@ const handleLoadProgress = (d) => {
   border-radius: 6px;
   font-size: 13px;
   backdrop-filter: blur(8px);
+  white-space: nowrap;
 
   .city { color: #fff; }
   .sep { color: rgba(255, 255, 255, 0.4); }

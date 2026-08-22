@@ -819,8 +819,12 @@ export default class SceneEngine {
         InteractSprite.stickToObject(sprite, isPointHotspot ? point : object);
       }
 
-      if (isJump && object) {
-        this.name2TriggerNode.set(name, object);
+      if (isJump) {
+        // 跳转事件：preview 也显示跳转箭头图标，提示可点击跳转（对象本身仍可被点击触发）
+        const sprite = this._createJumpIcon({ ...eventData, nodeName: name });
+        this.name2TriggerNode.set(name, sprite);
+        this.scene.add(sprite);
+        InteractSprite.stickToObject(sprite, point || object);
       }
 
       // 3D 音频：preview 模式创建 PositionalAudio 跟随相机播放；编辑器模式无操作

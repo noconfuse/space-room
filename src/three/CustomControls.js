@@ -67,7 +67,7 @@ export default class CustomControls {
       const euler = new THREE.Euler(0, 0, 0, 'YXZ');
       euler.setFromQuaternion(this.camera.quaternion);
       euler.y -= look.x * 1.6 * dt;
-      euler.x += look.y * 1.6 * dt;
+      euler.x -= look.y * 1.6 * dt;
       euler.x = Math.max(this.minPolarAngle, Math.min(this.maxPolarAngle, euler.x));
       this.camera.quaternion.setFromEuler(euler);
     }
@@ -179,8 +179,27 @@ export default class CustomControls {
     const distanceY = this.startPoint.y - y;
     if (Math.floor(distanceX) === 0 && Math.floor(distanceY) === 0) {
       this.move({ x, y });
+      // 触摸 handler 里 preventDefault 会抑制浏览器合成的 click 事件，
+      // 导致移动端点击事件节点（弹窗/跳转/问答/音频）无法触发。
+      // 这里手动派发一次 click，复用上层 handleClick 逻辑。
+      this.dispatchTapClick(x, y);
     }
   };
+
+  /** 派发合成 click，让上层监听 window.click 的逻辑（事件触发）在移动端也能执行 */
+  dispatchTapClick(x, y) {
+    const el = this.renderer.domElement;
+    if (!el) return;
+    el.dispatchEvent(
+      new MouseEvent('click', {
+        bubbles: true,
+        cancelable: true,
+        view: window,
+        clientX: x,
+        clientY: y
+      })
+    );
+  }
 
   onMouseDown = (e) => {
     e.preventDefault();
