@@ -2,15 +2,18 @@
  * 模型文件上传：
  * 文件上传到后端持久化存储（server/uploads），返回可长期访问的服务端路径，
  * 保存到云端配置后刷新 / 发布部署依然有效。
- * 支持 .glb / .gltf / .fbx / .obj 单文件，以及包含上述格式的 .zip 压缩包。
+ * 支持 .glb / .gltf 单文件，以及包含上述格式的 .zip 压缩包。
  */
 
-export const MODEL_FORMATS = ['glb', 'gltf', 'fbx', 'obj'];
+export const MODEL_FORMATS = ['glb', 'gltf'];
 export const SUPPORT_TIP =
-  '支持 .glb / .gltf / .fbx / .obj / .zip（zip 内包含模型文件即可）';
-export const ACCEPT = '.glb,.gltf,.fbx,.obj,.zip';
+  '支持 .glb / .gltf / .zip（zip 内包含模型文件即可）';
+export const ACCEPT = '.glb,.gltf,.zip';
 
-const MAX_MB = 300;
+const MAX_MB = 200;
+
+export const HDR_MAX_MB = 50;
+export const AUDIO_MAX_MB = 30;
 
 /**
  * 校验文件格式与大小
@@ -19,7 +22,7 @@ const MAX_MB = 300;
 export const validateModelFile = (file) => {
   const ext = file.name.split('.').pop()?.toLowerCase() || '';
   if (ext !== 'zip' && !MODEL_FORMATS.includes(ext)) {
-    return '不支持的文件格式：请上传 .glb / .gltf / .fbx / .obj 或 .zip';
+    return '不支持的文件格式：请上传 .glb / .gltf 或 .zip';
   }
   if (file.size > MAX_MB * 1024 * 1024) {
     return `文件过大，单文件不能超过 ${MAX_MB}MB`;
@@ -91,8 +94,8 @@ export const uploadModelFile = async (file, onProgress) => {
 export const uploadHdrFile = async (file, onProgress) => {
   const ext = file.name.split('.').pop()?.toLowerCase() || '';
   if (ext !== 'hdr') throw new Error('仅支持 .hdr 格式的环境贴图');
-  if (file.size > 100 * 1024 * 1024) {
-    throw new Error('文件过大，HDR 文件不能超过 100MB');
+  if (file.size > HDR_MAX_MB * 1024 * 1024) {
+    throw new Error(`文件过大，HDR 文件不能超过 ${HDR_MAX_MB}MB`);
   }
   return uploadWithProgress('/api/upload/hdr', file, onProgress, '上传 HDR 需要登录，请先登录');
 };
@@ -100,7 +103,6 @@ export const uploadHdrFile = async (file, onProgress) => {
 export const AUDIO_FORMATS = ['mp3', 'wav', 'ogg'];
 export const AUDIO_SUPPORT_TIP = '支持 .mp3 / .wav / .ogg，建议 30MB 以内';
 export const AUDIO_ACCEPT = '.mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg';
-export const AUDIO_MAX_MB = 30;
 
 /**
  * 校验音频文件格式与大小

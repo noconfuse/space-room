@@ -61,7 +61,7 @@ npm run dev:all
 | `GET /api/workspaces/:id` | 工作空间详情 + 配置数据（需鉴权） |
 | `PUT /api/workspaces/:id` | 保存配置数据到云端（需鉴权） |
 | `DELETE /api/workspaces/:id` | 删除工作空间（需鉴权） |
-| `POST /api/upload/model` | 上传模型（.glb/.gltf/.fbx/.obj 或 .zip，需鉴权） |
+| `POST /api/upload/model` | 上传模型（.glb/.gltf 或 .zip，需鉴权） |
 | `POST /api/upload/hdr` | 上传环境贴图（.hdr，需鉴权） |
 | `POST /api/upload/audio` | 上传音频事件源（.mp3/.wav/.ogg，需鉴权） |
 | `POST /api/workspaces/:id/publish` | 发布 / 重新发布到 `/pub/<slug>/`（需鉴权） |
