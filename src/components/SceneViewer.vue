@@ -96,7 +96,7 @@ defineExpose({
   updateLive: (config) => engine?.updateLive(config),
   setPickType: (type) => engine?.setPickType(type),
   enterAddEventMode: (kind) => engine?.enterAddEventMode(kind),
-  loadEventForEdit: (key) => engine?.loadEventForEdit(key),
+  loadEventForEdit: (key, fallbackEvent) => engine?.loadEventForEdit(key, fallbackEvent),
   rePickTarget: (kind) => engine?.rePickTarget(kind),
   refreshEditorEventIcons: (list) => engine?.refreshEditorEventIcons(list),
   updatePendingEvent: (patch) => engine?.updatePendingEvent(patch),

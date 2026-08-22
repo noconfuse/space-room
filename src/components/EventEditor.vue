@@ -53,12 +53,11 @@
                 />
               </div>
               <div class="field">
-                <label>正文（支持 HTML）</label>
-                <textarea
-                  rows="6"
-                  :value="event.modalContent.text"
-                  @input="(e) => updateModal('text', e.target.value)"
-                ></textarea>
+                <label>正文</label>
+                <RichTextEditor
+                  :model-value="event.modalContent.text"
+                  @update:model-value="(v) => updateModal('text', v)"
+                />
               </div>
             </div>
 
@@ -276,6 +275,7 @@
 import { computed, ref, reactive, watch, onMounted } from 'vue';
 import { useSceneStore } from '@/store/scene';
 import { dialog } from '@/utils/dialog';
+import RichTextEditor from './RichTextEditor.vue';
 import {
   validateAudioFile,
   uploadAudioFile,

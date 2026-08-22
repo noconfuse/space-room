@@ -70,7 +70,13 @@
     <!-- 加载 -->
     <transition name="fade">
       <div v-if="loading" class="loading">
-        <div class="spinner"></div>
+        <div class="loading-bar-wrap">
+          <div
+            class="loading-bar"
+            :class="{ indeterminate: loadStage === 'parse' }"
+            :style="{ width: loadPercent + '%' }"
+          ></div>
+        </div>
         <div class="loading-text">{{ loadingText }}</div>
       </div>
     </transition>
@@ -140,6 +146,8 @@ const questionInfo = ref({ question: [], show: false });
 
 const loading = ref(false);
 const loadingText = ref('城市构建中');
+const loadPercent = ref(0);
+const loadStage = ref('download'); // 'download' | 'parse' | 'done'
 
 const currentCityScenes = computed(() => {
   const sceneConfig = snapshot.value?.sceneConfig || {};
@@ -234,6 +242,8 @@ const loadScene = async () => {
   if (!cfg || !cfg.sceneId) return;
   if (cfg.sceneId === engine.lastSceneId) return; // 同一场景已加载，跳过
   loading.value = true;
+  loadPercent.value = 0;
+  loadStage.value = 'download';
   resetModal();
   try {
     await engine.setSceneConfig(cfg);
@@ -315,8 +325,19 @@ const handleSwitchScene = () => {
 };
 
 const handleLoadProgress = (d) => {
-  if (d.total > 0) {
-    loadingText.value = `城市构建中 ${Math.round((d.loaded / d.total) * 100)}%`;
+  if (d.type !== 'model') return;
+  if (d.stage === 'parse') {
+    loadStage.value = 'parse';
+    loadPercent.value = 100;
+    loadingText.value = '正在解析 / 加载模型…';
+  } else if (d.stage === 'done') {
+    loadStage.value = 'done';
+    loadPercent.value = 100;
+    loadingText.value = '加载完成';
+  } else if (d.stage === 'download' && d.total > 0) {
+    loadStage.value = 'download';
+    loadPercent.value = Math.min(99, Math.round((d.loaded / d.total) * 100));
+    loadingText.value = `正在下载模型 ${loadPercent.value}%`;
   }
 };
 </script>
@@ -593,6 +614,33 @@ const handleLoadProgress = (d) => {
   justify-content: center;
   gap: 14px;
   z-index: 200;
+}
+
+.loading-bar-wrap {
+  width: 220px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+}
+
+.loading-bar {
+  height: 100%;
+  border-radius: 2px;
+  background: #fff;
+  transition: width 0.25s ease;
+}
+
+/* 解析/加载阶段：整条不确定动画 */
+.loading-bar.indeterminate {
+  width: 100% !important;
+  background: linear-gradient(90deg, rgba(255,255,255,0.1), #fff, rgba(255,255,255,0.1));
+  background-size: 200% 100%;
+  animation: loading-shimmer 1.1s linear infinite;
+}
+
+@keyframes loading-shimmer {
+  to { background-position: -200% 0; }
 }
 
 .spinner {

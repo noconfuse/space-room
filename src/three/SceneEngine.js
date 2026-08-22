@@ -193,11 +193,11 @@ export default class SceneEngine {
 
     // 模型
     if (config.modelLinkUrl) {
-      this[triggerEvent]('onLoadProgress', { type: 'model', loaded: 0, total: 100 });
+      this[triggerEvent]('onLoadProgress', { type: 'model', stage: 'download', loaded: 0, total: 100 });
       try {
         const ext = config.modelExt || this._extFromUrl(config.modelLinkUrl);
-        const model = await loadModel(config.modelLinkUrl, ext, ({ loaded, total }) => {
-          this[triggerEvent]('onLoadProgress', { type: 'model', loaded, total });
+        const model = await loadModel(config.modelLinkUrl, ext, ({ stage, loaded, total }) => {
+          this[triggerEvent]('onLoadProgress', { type: 'model', stage, loaded, total });
         });
         // 已被更新的配置取代：丢弃本次结果，不再触碰场景
         if (token !== this._loadToken) {
@@ -333,6 +333,9 @@ export default class SceneEngine {
    */
   _disposeObject(object) {
     if (!object) return;
+    // 共享缓存模型（编辑器/预览复用）：仅从场景摘除，不释放几何/材质/纹理，
+    // 否则复用同一实例时资源被销毁会导致后续场景渲染异常。
+    if (object.userData?.__cachedModel) return;
     object.traverse((child) => {
       if (!child.isMesh) return;
       child.geometry?.dispose();
@@ -927,8 +930,8 @@ export default class SceneEngine {
    * 编辑既有事件：读取 eventList 数据装载到 pendingEvent，弹窗打开即有内容
    * key 为事件键（节点名或 point_x_y_z）
    */
-  loadEventForEdit(key) {
-    const event = this._currentConfig?.eventList?.[key];
+  loadEventForEdit(key, fallbackEvent) {
+    const event = this._currentConfig?.eventList?.[key] || fallbackEvent;
     if (!event) return;
     const isPoint = key.startsWith('point_');
     this._pendingEvent = {

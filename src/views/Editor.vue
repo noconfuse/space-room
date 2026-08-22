@@ -109,7 +109,13 @@
           @error="handleEngineError"
         />
         <div v-if="loading" class="loading">
-          <div class="spinner"></div>
+          <div class="loading-bar-wrap">
+            <div
+              class="loading-bar"
+              :class="{ indeterminate: loadStage === 'parse' }"
+              :style="{ width: loadPercent + '%' }"
+            ></div>
+          </div>
           <div class="loading-text">{{ loadingText }}</div>
         </div>
         <transition name="toast">
@@ -178,6 +184,8 @@ const viewerRef = ref(null);
 const toolbarType = ref('');
 const loading = ref(false);
 const loadingText = ref('城市构建中');
+const loadPercent = ref(0);
+const loadStage = ref('download'); // 'download' | 'parse' | 'done'
 // 初始化加载中：进入 / 刷新时先拉取云端数据，期间不渲染主体，避免闪过上传空状态
 const initLoading = ref(true);
 const toastShow = ref(false);
@@ -287,6 +295,8 @@ const loadScene = async (force = false) => {
   if (!cfg || !cfg.sceneId) return;
   if (!force && cfg.sceneId === engine.lastSceneId) return; // 同一场景已加载，跳过
   loading.value = true;
+  loadPercent.value = 0;
+  loadStage.value = 'download';
   try {
     await engine.setSceneConfig(cfg);
   } finally {
@@ -416,14 +426,15 @@ const handleEventSelect = (name) => {
 // 点击场景中的事件图标：装载该事件并打开编辑弹窗（音频/弹窗/问答/跳转都走这里）
 const handleEventIconClick = (key) => {
   sceneStore.setNodeInEdit(key);
-  viewerRef.value?.loadEventForEdit(key);
+  // 优先传 store 最新事件数据，避免引擎快照落后导致弹窗内容缺失（如只剩标题）
+  viewerRef.value?.loadEventForEdit(key, sceneStore.currentScene?.eventList?.[key]);
   eventDialogVisible.value = true;
 };
 
 // 事件列表「编辑」按钮：装载事件数据并打开编辑弹窗
 const handleEventEdit = (name) => {
   sceneStore.setNodeInEdit(name);
-  viewerRef.value?.loadEventForEdit(name);
+  viewerRef.value?.loadEventForEdit(name, sceneStore.currentScene?.eventList?.[name]);
   eventDialogVisible.value = true;
 };
 
@@ -494,9 +505,18 @@ const handlePickCamera = (data) => {
 const handleModelAdded = (nodes) => sceneStore.setCurrentNodeList(nodes);
 
 const handleLoadProgress = (d) => {
-  if (d.total > 0) {
-    const pct = Math.round((d.loaded / d.total) * 100);
-    loadingText.value = `城市构建中 ${pct}%`;
+  if (d.type !== 'model') return;
+  loadStage.value = d.stage || 'download';
+  if (d.stage === 'done') {
+    loadPercent.value = 100;
+    loadingText.value = '加载完成';
+  } else if (d.stage === 'parse') {
+    loadPercent.value = 100; // 解析阶段由 CSS 不确定动画呈现
+    loadingText.value = '正在解析 / 加载模型…';
+  } else if (d.total > 0) {
+    const pct = Math.min(99, Math.round((d.loaded / d.total) * 100));
+    loadPercent.value = pct;
+    loadingText.value = `正在下载模型 ${pct}%`;
   }
 };
 
@@ -1076,6 +1096,33 @@ onUnmounted(() => {
   gap: 14px;
   color: #fff;
   pointer-events: none;
+}
+
+.loading-bar-wrap {
+  width: 220px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+}
+
+.loading-bar {
+  height: 100%;
+  border-radius: 2px;
+  background: #fff;
+  transition: width 0.25s ease;
+}
+
+/* 解析/加载阶段：整条不确定动画 */
+.loading-bar.indeterminate {
+  width: 100% !important;
+  background: linear-gradient(90deg, rgba(255,255,255,0.1), #fff, rgba(255,255,255,0.1));
+  background-size: 200% 100%;
+  animation: loading-shimmer 1.1s linear infinite;
+}
+
+@keyframes loading-shimmer {
+  to { background-position: -200% 0; }
 }
 
 .spinner {
