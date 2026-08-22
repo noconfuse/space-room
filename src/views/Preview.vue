@@ -17,7 +17,7 @@
       </div>
       <div class="topbar-right">
         <router-link
-          v-if="!isPublished"
+          v-if="canEdit"
           :to="{ name: 'Editor', params: { id: route.params.id } }"
           class="editor-link"
         >
@@ -164,6 +164,13 @@ const authStore = useAuthStore();
 const viewerRef = ref(null);
 
 let engine = null;
+// 当前预览工作空间的作者 id：仅作者本人可进入编辑器（普通预览页）
+const workspaceOwnerId = ref(null);
+// 是否可编辑：需已登录且为项目作者本人
+const canEdit = computed(() => {
+  if (isPublished.value) return false;
+  return !!authStore.isLoggedIn && authStore.user?.id === workspaceOwnerId.value;
+});
 const modal = ref({ text: '', title: '' });
 const currentQuestionIndex = ref(-1);
 const questionInfo = ref({ question: [], show: false });
@@ -237,10 +244,12 @@ const initByRouteId = async (target) => {
   // 先清空编辑目标，避免渲染上一个工作空间 / demo 的场景（黑屏）
   sceneStore.clearCurrent();
   try {
-    // 游客只能访问「内置展示」项目（公开接口）；登录用户加载自己的工作空间 / 管理员可加载任意项目
+    // 游客只能访问「内置展示」项目（公开接口）；登录用户加载自己的工作空间
     const { workspace } = authStore.isLoggedIn
       ? await workspaceApi.get(target)
       : await workspaceApi.getPublic(target);
+    // 记录作者 id：仅作者本人能在预览页看到「编辑」入口
+    workspaceOwnerId.value = workspace.ownerId ?? null;
     if (workspace.data?.cities?.length) {
       sceneStore.loadWorkspaceData(workspace.data, target);
     } else {

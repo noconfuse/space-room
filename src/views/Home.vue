@@ -91,7 +91,7 @@
             </div>
             <div class="work-actions">
               <router-link
-                v-if="authStore.isAdmin"
+                v-if="authStore.isLoggedIn && authStore.user?.id === f.ownerId"
                 :to="{ name: 'Editor', params: { id: f.id } }"
                 class="link"
               >

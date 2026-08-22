@@ -31,6 +31,7 @@ function toMeta(row) {
     id: row.id,
     name: row.name,
     desc: row.desc,
+    ownerId: row.owner_id,
     isFeatured: !!row.is_featured,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -113,15 +114,14 @@ router.post('/', (req, res) => {
   res.json({ workspace: toMeta(row) });
 });
 
-/** 工作空间读取 / 修改权限：本人或管理员 */
+/** 工作空间读取 / 修改权限：仅限本人。
+ * 说明：项目内容（配置 / 模型 / 保存）只允许作者本人编辑；
+ * 管理员仍可管理「内置展示」状态（POST /:id/feature）与用户，但无权改他人项目内容。 */
 function findOwned(req, res) {
   const row = db
-    .prepare('SELECT * FROM workspaces WHERE id = ?')
-    .get(req.params.id);
+    .prepare('SELECT * FROM workspaces WHERE id = ? AND owner_id = ?')
+    .get(req.params.id, req.user.id);
   if (!row) return res.status(404).json({ message: '工作空间不存在' });
-  if (row.owner_id !== req.user.id && !req.user.isAdmin) {
-    return res.status(403).json({ message: '无权访问该项目' });
-  }
   return row;
 }
 
@@ -136,6 +136,7 @@ router.get('/:id', (req, res) => {
       id: row.id,
       name: row.name,
       desc: row.desc,
+      ownerId: row.owner_id,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
       isFeatured: !!row.is_featured,
