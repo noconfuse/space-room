@@ -91,7 +91,7 @@
         <div class="loading-bar-wrap">
           <div
             class="loading-bar"
-            :class="{ indeterminate: loadStage === 'parse' }"
+            :class="{ indeterminate: loadIndeterminate }"
             :style="{ width: loadPercent + '%' }"
           ></div>
         </div>
@@ -165,6 +165,7 @@ const loading = ref(false);
 const loadingText = ref('城市构建中');
 const loadPercent = ref(0);
 const loadStage = ref('download'); // 'download' | 'parse' | 'done'
+const loadIndeterminate = ref(false); // 无总长可显示时不确定动画
 const fullscreen = ref(isFullscreen());
 
 const currentScene = computed(() => sceneStore.currentScene || {});
@@ -293,6 +294,7 @@ const loadScene = async () => {
   loading.value = true;
   loadPercent.value = 0;
   loadStage.value = 'download';
+  loadIndeterminate.value = false;
   resetModal();
   try {
     await engine.setSceneConfig(cfg);
@@ -376,17 +378,19 @@ const handleSwitchScene = () => {
 const handleLoadProgress = (d) => {
   if (d.type !== 'model') return;
   if (d.stage === 'parse') {
-    loadStage.value = 'parse';
-    loadPercent.value = 100;
+    loadIndeterminate.value = true;
     loadingText.value = '正在解析 / 加载模型…';
   } else if (d.stage === 'done') {
-    loadStage.value = 'done';
+    loadIndeterminate.value = false;
     loadPercent.value = 100;
     loadingText.value = '加载完成';
   } else if (d.stage === 'download' && d.total > 0) {
-    loadStage.value = 'download';
+    loadIndeterminate.value = false;
     loadPercent.value = Math.min(99, Math.round((d.loaded / d.total) * 100));
     loadingText.value = `正在下载模型 ${loadPercent.value}%`;
+  } else if (d.stage === 'download') {
+    loadIndeterminate.value = true;
+    loadingText.value = '正在下载模型…';
   }
 };
 </script>

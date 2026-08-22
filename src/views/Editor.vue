@@ -112,7 +112,7 @@
           <div class="loading-bar-wrap">
             <div
               class="loading-bar"
-              :class="{ indeterminate: loadStage === 'parse' }"
+              :class="{ indeterminate: loadIndeterminate }"
               :style="{ width: loadPercent + '%' }"
             ></div>
           </div>
@@ -186,6 +186,7 @@ const loading = ref(false);
 const loadingText = ref('城市构建中');
 const loadPercent = ref(0);
 const loadStage = ref('download'); // 'download' | 'parse' | 'done'
+const loadIndeterminate = ref(false); // 无总长可显示时不确定动画
 // 初始化加载中：进入 / 刷新时先拉取云端数据，期间不渲染主体，避免闪过上传空状态
 const initLoading = ref(true);
 const toastShow = ref(false);
@@ -297,6 +298,7 @@ const loadScene = async (force = false) => {
   loading.value = true;
   loadPercent.value = 0;
   loadStage.value = 'download';
+  loadIndeterminate.value = false;
   try {
     await engine.setSceneConfig(cfg);
   } finally {
@@ -508,15 +510,22 @@ const handleLoadProgress = (d) => {
   if (d.type !== 'model') return;
   loadStage.value = d.stage || 'download';
   if (d.stage === 'done') {
+    loadIndeterminate.value = false;
     loadPercent.value = 100;
     loadingText.value = '加载完成';
   } else if (d.stage === 'parse') {
-    loadPercent.value = 100; // 解析阶段由 CSS 不确定动画呈现
+    loadIndeterminate.value = true;
     loadingText.value = '正在解析 / 加载模型…';
-  } else if (d.total > 0) {
-    const pct = Math.min(99, Math.round((d.loaded / d.total) * 100));
-    loadPercent.value = pct;
-    loadingText.value = `正在下载模型 ${pct}%`;
+  } else if (d.stage === 'download') {
+    if (d.total > 0) {
+      loadIndeterminate.value = false;
+      const pct = Math.min(99, Math.round((d.loaded / d.total) * 100));
+      loadPercent.value = pct;
+      loadingText.value = `正在下载模型 ${pct}%`;
+    } else {
+      loadIndeterminate.value = true; // 总长未知，仅不确定动画
+      loadingText.value = '正在下载模型…';
+    }
   }
 };
 
