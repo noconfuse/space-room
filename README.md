@@ -18,6 +18,9 @@ docker compose up -d --build
 - 常用命令：`docker compose logs -f` 查看日志，`docker compose down` 停止
 - 前端产物在 Dockerfile 构建阶段生成（`npm run build` + `npm run build:publish`），无需本地构建
 
+> **上传大小限制**：模型 200MB、HDR 50MB、音频 30MB（前后端一致）。
+> 若在 Nginx 等反向代理后部署，需把 `client_max_body_size` 调大（默认仅 1MB，会导致大文件上传返回 413 Request Entity Too Large），例如 `client_max_body_size 300m;`。
+
 ## 本地开发
 
 ```bash

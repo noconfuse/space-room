@@ -65,11 +65,19 @@ const uploadWithProgress = (url, file, onProgress, loginErrMsg) =>
       try {
         data = JSON.parse(xhr.responseText || '{}');
       } catch {
-        /* 响应非 JSON，走统一错误提示 */
+        /* 响应非 JSON（如网关/代理返回的 HTML 错误页），走统一错误提示 */
       }
       if (xhr.status === 401) reject(new Error(loginErrMsg));
       else if (xhr.status >= 200 && xhr.status < 300) resolve(data);
-      else reject(new Error(data.message || '上传失败'));
+      else if (xhr.status === 413) {
+        reject(
+          new Error(
+            '文件过大，超出服务器/网关的上传限制（413）。若部署在 Nginx 等反向代理后，需调大其 client_max_body_size。'
+          )
+        );
+      } else {
+        reject(new Error(data.message || `上传失败（HTTP ${xhr.status}）`));
+      }
     };
 
     xhr.send(fd);

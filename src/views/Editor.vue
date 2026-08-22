@@ -41,7 +41,7 @@
         >
           {{ workspaceMeta.isFeatured ? '取消内置' : '设为内置' }}
         </button>
-        <div class="btn-tip" :class="{ 'is-disabled': !canRoam }" data-tip="请先设置地面节点">
+        <div class="btn-tip" :class="{ 'is-disabled': !canRoam }" data-tip="请先添加模型">
           <button
             class="ghost-btn"
             :disabled="!canRoam"
@@ -50,7 +50,7 @@
             {{ publishInfo?.published ? '重新发布' : '发布' }}
           </button>
         </div>
-        <div class="btn-tip" :class="{ 'is-disabled': !canRoam }" data-tip="请先设置地面节点">
+        <div class="btn-tip" :class="{ 'is-disabled': !canRoam }" data-tip="请先添加模型">
           <button class="primary-btn" :disabled="!canRoam" @click="handlePreview">预览</button>
         </div>
         <!-- 已发布卡片：始终展示当前线上版本入口 + 操作（复制 / 恢复 / 删除） -->
@@ -202,8 +202,8 @@ const eventBus = shallowRef(null);
 const workspaceMeta = ref({ isFeatured: false });
 
 const hasModel = computed(() => !!sceneStore.currentScene?.modelLinkUrl);
-// 预览/发布前置：必须已设置地面节点（设置地面节点必然已有模型，无需再判模型）
-const canRoam = computed(() => !!sceneStore.currentScene?.groundNode);
+// 预览/发布前置：只需有模型即可（地面节点非必需，无地面时会以虚拟地面 / 飞行模式兜底）
+const canRoam = computed(() => hasModel.value);
 
 const currentSceneId = computed({
   get: () => sceneStore.currentSceneId,
@@ -399,7 +399,7 @@ const setPickType = (type) => {
   toolbarType.value = type;
   viewerRef.value?.setPickType(type === 'cameraSet' ? 2 : 0);
   if (type === 'cameraSet') {
-    showToast('在地面节点上点击，设置初始视角');
+    showToast('点击拾取初始视角（可地面，也可模型表面）');
   }
 };
 

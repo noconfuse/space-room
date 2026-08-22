@@ -64,6 +64,13 @@ export default class InteractSprite {
     }
   }
 
+  /** 解除绑定：从跟随/缩放列表中移除（用于相机标记等可清理的 icon） */
+  static unstick(sprite) {
+    const idx = InteractSprite.stickSprites.indexOf(sprite);
+    if (idx >= 0) InteractSprite.stickSprites.splice(idx, 1);
+    InteractSprite.stickObjects.delete(sprite);
+  }
+
   static updateStick() {
     InteractSprite.stickSprites.forEach((sprite) => {
       if (!InteractSprite.freezeStick) {

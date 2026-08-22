@@ -24,8 +24,12 @@ export default class CustomControls {
   _joystick = { move: { x: 0, y: 0 }, look: { x: 0, y: 0 } };
   moveSpeed = 1.5;
   groundBox;
+  // 虚拟地面（模型最低点）：无地面节点 / 脚下无实体时兜底，保证永远有行走参考
+  floorY = null;
+  // 飞行模式：高度不贴地、只在当前高度做 XZ 移动，适合无底面/抽象/悬浮模型
+  flyMode = false;
 
-  constructor(camera, renderer, scene, ground, onMove) {
+  constructor(camera, renderer, scene, ground, onMove, options = {}) {
     this.camera = camera;
     this.scene = scene;
     this.renderer = renderer;
@@ -34,11 +38,36 @@ export default class CustomControls {
     this.raycaster = new THREE.Raycaster();
     this.eyeHeight = 1.7;
     this.groundBox = new THREE.Box3().setFromObject(ground);
+    this.floorY = options.floorY ?? null;
+    this.flyMode = options.flyMode ?? false;
+    this._applyPitchLimits();
     this.initEvents();
   }
 
   setEyeHeight(h) {
     this.eyeHeight = h;
+  }
+
+  /** 设置虚拟地面高度（模型最低点），无真实表面时的行走兜底 */
+  setFloorY(y) {
+    this.floorY = y ?? null;
+  }
+
+  /** 切换飞行模式：true 时高度不贴地，仅做 XZ 移动，并放开俯仰角度便于环视/下看 */
+  setFlyMode(v) {
+    this.flyMode = !!v;
+    this._applyPitchLimits();
+  }
+
+  /** 按模式应用俯仰角限制：地面漫游限制视野较平，飞行放开上下（可下看接近正下方） */
+  _applyPitchLimits() {
+    if (this.flyMode) {
+      this.minPolarAngle = -Math.PI * 0.45; // 可向下看 ~81°（接近正下方，看脚底/全景）
+      this.maxPolarAngle = Math.PI * 0.45;
+    } else {
+      this.minPolarAngle = -Math.PI / 14; // 地面漫游保持水平感，俯仰范围收窄
+      this.maxPolarAngle = Math.PI / 8;
+    }
   }
 
   /** 设置摇杆移动速度（按模型尺寸缩放） */
@@ -98,11 +127,16 @@ export default class CustomControls {
         );
       }
 
-      // 沿地面贴合：向下射线求地面高度，保持人眼高度
-      this.raycaster.set(this.camera.position, new THREE.Vector3(0, -1, 0));
-      const hits = this.raycaster.intersectObject(this.ground, true);
-      if (hits.length) {
-        this.camera.position.y = hits[0].point.y + this.eyeHeight;
+      // 沿地面贴合：向下射线求地面高度，保持人眼高度；
+      // 无实体命中（模型没底面）时回退到虚拟地面（模型最低点）。飞行模式不改变高度。
+      if (!this.flyMode) {
+        this.raycaster.set(this.camera.position, new THREE.Vector3(0, -1, 0));
+        const hits = this.raycaster.intersectObject(this.ground, true);
+        if (hits.length) {
+          this.camera.position.y = hits[0].point.y + this.eyeHeight;
+        } else if (this.floorY != null) {
+          this.camera.position.y = this.floorY + this.eyeHeight;
+        }
       }
       this.onMove();
     }
@@ -238,8 +272,9 @@ export default class CustomControls {
   };
 
   /**
-   * 点击地面移动相机
-   * 沿世界 Y 抬升人眼高度，与拾取初始视角保持一致
+   * 点击移动相机
+   * 优先在真实表面拾取（贴合地形）；无命中时回退到虚拟地面平面。
+   * 飞行模式下保持在当前高度水平移动。
    */
   move(point) {
     const mouse = new THREE.Vector2();
@@ -247,11 +282,29 @@ export default class CustomControls {
     mouse.y = -(point.y / this.renderer.domElement.offsetHeight) * 2 + 1;
     this.raycaster.setFromCamera(mouse, this.camera);
     const boxIntersects = this.raycaster.intersectObject(this.ground, true);
+    let clickPoint = null;
+    let usedRealSurface = false;
     if (boxIntersects.length > 0) {
-      const clickPoint = boxIntersects[0].point;
+      clickPoint = boxIntersects[0].point;
+      usedRealSurface = true;
+    } else if (this.floorY != null) {
+      // 无真实表面：与虚拟地面水平面求交，得到可走位置
+      const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.floorY);
+      const hit = new THREE.Vector3();
+      if (this.raycaster.ray.intersectPlane(plane, hit)) clickPoint = hit;
+    }
+    if (clickPoint) {
+      let targetY;
+      if (this.flyMode) {
+        targetY = this.camera.position.y;
+      } else if (usedRealSurface) {
+        targetY = this.eyeHeight + clickPoint.y;
+      } else {
+        targetY = this.floorY + this.eyeHeight;
+      }
       const position = {
         x: clickPoint.x,
-        y: this.eyeHeight + clickPoint.y,
+        y: targetY,
         z: clickPoint.z
       };
       this.moveTween = new TWEEN.Tween(this.camera.position).to(position, 1000);

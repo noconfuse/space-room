@@ -102,54 +102,75 @@
         </button>
       </div>
 
-      <div class="field">
-        <label>环境光</label>
-        <div class="row">
-          <input
-            type="color"
-            :value="form.ambientColor"
-            @input="(e) => updateField('ambientColor', e.target.value)"
-          />
-          <input
-            type="number"
-            min="0"
-            max="4"
-            step="0.1"
-            :value="form.ambientIntensity"
-            @input="(e) => updateField('ambientIntensity', parseFloat(e.target.value))"
-          />
+      <div class="field-row">
+        <div class="field">
+          <label>环境光</label>
+          <div class="row">
+            <input
+              type="color"
+              :value="form.ambientColor"
+              @input="(e) => updateField('ambientColor', e.target.value)"
+            />
+            <input
+              type="number"
+              min="0"
+              max="4"
+              step="0.1"
+              :value="form.ambientIntensity"
+              @input="(e) => updateField('ambientIntensity', parseFloat(e.target.value))"
+            />
+          </div>
         </div>
-      </div>
-
-      <div class="field">
-        <label>平行光</label>
-        <div class="row">
-          <input
-            type="color"
-            :value="form.directColor"
-            @input="(e) => updateField('directColor', e.target.value)"
-          />
-          <input
-            type="number"
-            min="0"
-            max="4"
-            step="0.1"
-            :value="form.directIntensity"
-            @input="(e) => updateField('directIntensity', parseFloat(e.target.value))"
-          />
+        <div class="field">
+          <label>平行光</label>
+          <div class="row">
+            <input
+              type="color"
+              :value="form.directColor"
+              @input="(e) => updateField('directColor', e.target.value)"
+            />
+            <input
+              type="number"
+              min="0"
+              max="4"
+              step="0.1"
+              :value="form.directIntensity"
+              @input="(e) => updateField('directIntensity', parseFloat(e.target.value))"
+            />
+          </div>
         </div>
       </div>
 
       <div class="divider"></div>
 
       <div class="field">
-        <label>地面节点</label>
+        <label>漫游模式</label>
+        <div class="seg">
+          <button
+            :class="{ on: (form.roamMode ?? 'ground') === 'ground' }"
+            @click="updateField('roamMode', 'ground')"
+          >
+            地面漫游
+          </button>
+          <button
+            :class="{ on: form.roamMode === 'fly' }"
+            @click="updateField('roamMode', 'fly')"
+          >
+            自由飞行
+          </button>
+        </div>
+        <p class="hint">无地面节点时自动以模型底部为虚拟地面</p>
+      </div>
+
+      <div class="field">
+        <label>地面节点（可选）</label>
         <div class="view-info">
           <span>{{ form.groundNode || '未设置' }}</span>
           <button v-if="form.groundNode" class="link" @click="updateField('groundNode', '')">
             清除
           </button>
         </div>
+        <p class="hint">有地形时可指定，漫游更贴合</p>
       </div>
 
       <div class="field">
@@ -163,7 +184,7 @@
           <button class="link" @click="clearCamera">清除</button>
         </div>
         <button v-else class="secondary" @click="$emit('pick-camera')">
-          在地面拾取
+          拾取视角
         </button>
       </div>
     </div>
@@ -340,6 +361,13 @@ const clearHdr = () => {
     min-width: 32px;
     text-align: right;
   }
+}
+
+.field-row {
+  display: flex;
+  gap: 12px;
+
+  .field { flex: 1; min-width: 0; }
 }
 
 .seg {

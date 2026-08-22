@@ -522,6 +522,12 @@ export default class SceneEngine {
 
     const groundBox = new THREE.Box3().setFromObject(this.groundObj);
 
+    // 虚拟地面 = 模型最低点：无地面节点 / 脚下无实体时兜底，保证漫游永远有行走参考
+    const modelBox = new THREE.Box3().setFromObject(this.model);
+    const floorY = modelBox.min.y;
+    // 漫游模式：ground=地面贴地（默认），fly=自由飞行（适合无底面/抽象/悬浮模型）
+    const roamMode = config.roamMode === 'fly' ? 'fly' : 'ground';
+
     const farDistance = Math.pow(groundBox.max.z ** 2 + groundBox.max.x ** 2, 0.5);
     // 第一人称：近裁剪面必须远小于人眼高度，否则脚下近处地面被裁剪，
     // 屏幕最下方会露出天空（地面被截断在画面中段）
@@ -534,6 +540,13 @@ export default class SceneEngine {
         cameraPosition.y,
         cameraPosition.z
       );
+    } else if (roamMode === 'fly') {
+      // 自由飞行默认相机：从模型中心略上方、水平往外拉开一点看过去，俯瞰/环绕模型更自然
+      const box = new THREE.Box3().setFromObject(this.model);
+      const c = box.getCenter(new THREE.Vector3());
+      const s = box.getSize(new THREE.Vector3());
+      const radius = Math.max(s.x, s.y, s.z) * 0.8;
+      this.camera.position.set(c.x, c.y + s.y * 0.25, c.z + radius);
     } else {
       // 默认相机：模型最低点 + 人眼高度，水平看向模型中心（第一人称视角）
       const modelBox = new THREE.Box3().setFromObject(this.model);
@@ -543,10 +556,14 @@ export default class SceneEngine {
         modelBox.getCenter(new THREE.Vector3()).z
       );
     }
-    // 看向：水平方向看向模型中心，保证视野自然、地面在脚下而非前方
+    // 看向：地面漫游水平看向模型中心（地面在脚下）；飞行直接看向模型中心
     if (this.model) {
       const center = new THREE.Box3().setFromObject(this.model).getCenter(new THREE.Vector3());
-      this.camera.lookAt(center.x, this.camera.position.y, center.z);
+      if (roamMode === 'fly') {
+        this.camera.lookAt(center);
+      } else {
+        this.camera.lookAt(center.x, this.camera.position.y, center.z);
+      }
     }
     this.camera.updateProjectionMatrix();
 
@@ -564,7 +581,8 @@ export default class SceneEngine {
       this.renderer,
       this.scene,
       this.groundObj,
-      () => InteractSprite.updateStick()
+      () => InteractSprite.updateStick(),
+      { floorY, flyMode: roamMode === 'fly' }
     );
     this.controls.setEyeHeight(this.getEyeHeight());
     // 摇杆移动速度按模型尺寸缩放（用 sqrt 亚线性，避免超大模型移动过快），保证手感一致
@@ -1290,6 +1308,65 @@ export default class SceneEngine {
   }
 
   /**
+   * 创建初始视角标记图标 Sprite：Canvas 绘制「取景器/相机」icon（青色底，区别于音频音符/跳转箭头）。
+   * 通过 InteractSprite 保持恒定可读大小，大场景中也清晰可见。
+   */
+  _createCameraIcon(userData) {
+    const size = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, size, size);
+    // 圆形底
+    ctx.beginPath();
+    ctx.arc(size / 2, size / 2, size / 2 - 4, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0, 150, 136, 0.9)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    // 取景器十字（瞄准/视角中心）
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(size * 0.5, size * 0.5, size * 0.10, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(size * 0.5, size * 0.30);
+    ctx.lineTo(size * 0.5, size * 0.70);
+    ctx.moveTo(size * 0.30, size * 0.5);
+    ctx.lineTo(size * 0.70, size * 0.5);
+    ctx.stroke();
+    // 四个角标记（取景框四角）
+    ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    const c = size * 0.28;
+    const m = size * 0.22;
+    ctx.moveTo(c, m + 14); ctx.lineTo(c, m); ctx.lineTo(c + 14, m);
+    ctx.moveTo(size - c, m + 14); ctx.lineTo(size - c, m); ctx.lineTo(size - c - 14, m);
+    ctx.moveTo(c, size - m - 14); ctx.lineTo(c, size - m); ctx.lineTo(c + 14, size - m);
+    ctx.moveTo(size - c, size - m - 14); ctx.lineTo(size - c, size - m); ctx.lineTo(size - c - 14, size - m);
+    ctx.stroke();
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.needsUpdate = true;
+    tex.encoding = THREE.sRGBEncoding;
+    const mat = new THREE.SpriteMaterial({
+      map: tex,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false
+    });
+    const sprite = new THREE.Sprite(mat);
+    sprite.renderOrder = 999;
+    sprite.userData = userData;
+    return sprite;
+  }
+
+  /**
    * 根据事件类型创建编辑器用的图标 Sprite：
    * - 音频(type 4)→音乐图标；问答→more.png；弹窗/文本→info.png；跳转→跳转箭头图标
    */
@@ -1572,56 +1649,30 @@ export default class SceneEngine {
   }
 
   /**
-   * 在场景中放置「摄像头」标记，表示初始视角已设置。
-   * cameraPosition 即实际相机位置：地面节点表面 + 世界 Y 人眼高度，
-   * 与预览器里相机最终落点一致，标记放在该点上，朝向模型中心表达观察方向。
+   * 在场景中放置「初始视角」标记 icon，表示初始视角已设置。
+   * 用 Canvas 绘制取景器 icon + InteractSprite 保持恒定可读大小，大场景也清晰可见。
+   * cameraPosition 即实际相机位置，标记放在该点上表达观察起点。
    */
   setCameraMarker(point) {
     if (!this._cameraMarker) {
-      // 摄像头几何体按人眼高度缩放（人眼高度随模型尺寸动态），
-      // 比抬升高度小一个量级，能直观看出「地面抬高的效果」而非穿地
-      const s = Math.max(this.getEyeHeight() * 0.5, 0.6);
-      const group = new THREE.Group();
-      // 机身
-      const body = new THREE.Mesh(
-        new THREE.BoxGeometry(1.2 * s, 0.8 * s, 0.9 * s),
-        new THREE.MeshBasicMaterial({ color: 0x2b2b2b })
-      );
-      // 镜头（蓝色，朝 +z 方向，lookAt 时指向模型中心）
-      const lens = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.35 * s, 0.35 * s, 0.6 * s, 16),
-        new THREE.MeshBasicMaterial({ color: 0x4d6bfe })
-      );
-      lens.rotation.x = Math.PI / 2;
-      lens.position.z = 0.75 * s;
-      // 机身顶部取景器
-      const finder = new THREE.Mesh(
-        new THREE.BoxGeometry(0.7 * s, 0.18 * s, 0.5 * s),
-        new THREE.MeshBasicMaterial({ color: 0x1a1a1a })
-      );
-      finder.position.y = 0.49 * s;
-      // 红色警示底座，更醒目
-      const base = new THREE.Mesh(
-        new THREE.BoxGeometry(1.1 * s, 0.22 * s, 1.1 * s),
-        new THREE.MeshBasicMaterial({ color: 0xff3366 })
-      );
-      base.position.y = -0.51 * s;
-      group.add(body, lens, finder, base);
-      this._cameraMarker = group;
-      this.scene.add(group);
+      this._cameraMarker = this._createCameraIcon({ nodeName: '__camera_marker__' });
+      this.scene.add(this._cameraMarker);
+      // 固定跟随一个矢量点：位置由矢量给定，缩放交给 InteractSprite（screen-constant 可读大小）
+      this._cameraMarkerTarget = new THREE.Vector3();
+      InteractSprite.stickToObject(this._cameraMarker, this._cameraMarkerTarget);
     }
-    this._cameraMarker.position.set(point.x, point.y, point.z);
-    // 朝向模型中心，表达「观察方向」
-    if (this.model) {
-      const center = new THREE.Box3().setFromObject(this.model).getCenter(new THREE.Vector3());
-      this._cameraMarker.lookAt(center.x, this._cameraMarker.position.y, center.z);
-    }
+    this._cameraMarkerTarget.set(point.x, point.y, point.z);
+    this._cameraMarker.position.copy(this._cameraMarkerTarget);
   }
 
   clearCameraMarker() {
     if (this._cameraMarker) {
       this.scene.remove(this._cameraMarker);
+      InteractSprite.unstick(this._cameraMarker);
+      this._cameraMarker.material?.map?.dispose?.();
+      this._cameraMarker.material?.dispose?.();
       this._cameraMarker = null;
+      this._cameraMarkerTarget = null;
     }
   }
 
@@ -1676,18 +1727,36 @@ export default class SceneEngine {
     }
 
     if (this.pickType === 2) {
-      // 初始视角：只对「地面节点」表面拾取，避免楼顶/墙体遮挡射线导致相机被抬到半空
+      // 初始视角：优先在「地面节点」表面拾取，避免楼顶/墙体遮挡射线导致相机被抬到半空；
+      // 无地面节点时退化为模型整体表面；仍无命中（模型无底面）时回退到虚拟地面平面。
       const groundName = this._currentConfig?.groundNode;
       const groundNode = groundName ? this.scene.getObjectByName(groundName) : null;
       const groundHits = this.raycaster.intersectObjects(
         groundNode ? [groundNode] : this.model.children,
         true
       );
-      if (groundHits.length === 0) return;
-      // 沿世界 Y 抬升人眼高度（与预览漫游一致），不依赖表面法线
       const eye = this.getEyeHeight();
-      const p = groundHits[0].point;
-      const cameraPoint = { x: p.x, y: p.y + eye, z: p.z };
+      let p = null;
+      if (groundHits.length > 0) {
+        p = groundHits[0].point;
+      } else if (this.model) {
+        const floorY = new THREE.Box3().setFromObject(this.model).min.y;
+        const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -floorY);
+        p = this.raycaster.ray.intersectPlane(plane, new THREE.Vector3());
+      }
+      if (!p) return;
+      // 地面漫游：拾取点沿世界 Y 抬升人眼高度（第一人称站位）；
+      // 自由飞行：以拾取点为起点，并略向上抬升，避免贴进楼顶结构、保证能看全景
+      const isFly = this._currentConfig?.roamMode === 'fly';
+      let cameraPoint;
+      if (isFly) {
+        const box = new THREE.Box3().setFromObject(this.model);
+        const h = Math.max(box.max.y - box.min.y, 0);
+        const lift = Math.max(h * 0.06, this.getEyeHeight() * 1.5);
+        cameraPoint = { x: p.x, y: p.y + lift, z: p.z };
+      } else {
+        cameraPoint = { x: p.x, y: p.y + eye, z: p.z };
+      }
       this.bus?.emit('pick-camera', { point: cameraPoint, nodeName: groundName || clickObj.name });
       return;
     }

@@ -12,6 +12,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, '..', 'uploads');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
+// 上传临时目录：放在 UPLOAD_DIR 的上一级（与最终目录同文件系统，rename 可跨目录原子移动），
+// 且不在 /uploads 静态服务范围内，避免临时文件被外部访问。
+const tmpRoot = path.join(UPLOAD_DIR, '..', '.tmp');
+fs.mkdirSync(tmpRoot, { recursive: true });
+
 const router = Router();
 router.use(authRequired);
 
@@ -26,18 +31,61 @@ const AUDIO_EXTS = ['mp3', 'wav', 'ogg'];
  */
 const MAX_MB = { model: 200, hdr: 50, audio: 30 };
 
-const makeUploader = (maxMB) =>
-  multer({ storage: multer.memoryStorage(), limits: { fileSize: maxMB * 1024 * 1024 } });
+/**
+ * diskStorage：上传流式写入临时文件，不整文件驻留内存，也不阻塞事件循环。
+ * 相比 memoryStorage（整文件进内存）+ writeFileSync（同步写盘），
+ * 并发大文件上传不会打爆内存、不会卡住整个服务。
+ */
+const makeDiskStorage = () =>
+  multer.diskStorage({
+    destination: (req, file, cb) => {
+      const dir = path.join(tmpRoot, randomUUID());
+      fs.mkdirSync(dir, { recursive: true });
+      req._tmpDir = dir;
+      cb(null, dir);
+    },
+    filename: (req, file, cb) => cb(null, file.originalname || 'upload')
+  });
 
-/** 将 multer 的 LIMIT_FILE_SIZE 错误转成友好提示 */
+const makeUploader = (maxMB) =>
+  multer({ storage: makeDiskStorage(), limits: { fileSize: maxMB * 1024 * 1024 } });
+
+/** 将 multer 的 LIMIT_FILE_SIZE 错误转成友好提示，并清理临时文件 */
 const uploadErr = (maxMB, label) => (err, req, res, next) => {
   if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
+    cleanupTmp(req);
     return res.status(400).json({ message: `${label}不能超过 ${maxMB}MB` });
   }
   next(err);
 };
 
 const extOf = (name) => name.split('.').pop()?.toLowerCase() || '';
+
+/** 清理本次上传的临时目录 */
+function cleanupTmp(req) {
+  if (req._tmpDir) {
+    try {
+      fs.rmSync(req._tmpDir, { recursive: true, force: true });
+    } catch {
+      /* 忽略清理失败 */
+    }
+    req._tmpDir = null;
+  }
+}
+
+/** 移动文件：优先 rename（同文件系统原子操作），跨文件系统时回退为 copy + unlink */
+async function moveFile(src, dest) {
+  try {
+    await fs.promises.rename(src, dest);
+  } catch (e) {
+    if (e.code === 'EXDEV') {
+      await fs.promises.copyFile(src, dest);
+      await fs.promises.unlink(src);
+    } else {
+      throw e;
+    }
+  }
+}
 
 /** 防止 zip 路径穿越：仅保留普通相对路径段 */
 function safeRelPath(relPath) {
@@ -61,24 +109,27 @@ router.post(
     if (!file) return res.status(400).json({ message: '未接收到文件' });
 
     const ext = extOf(file.originalname || '');
-    if (ext === 'zip') {
-      try {
-        return await handleZip(file, res);
-      } catch (e) {
-        console.error('zip 解压失败:', e);
-        return res.status(400).json({ message: e.message || 'zip 解压失败' });
+    try {
+      if (ext === 'zip') {
+        const buf = await fs.promises.readFile(file.path);
+        return await handleZip(buf, res);
       }
-    }
-    if (!MODEL_EXTS.includes(ext)) {
-      return res.status(400).json({ message: '仅支持 .glb / .gltf 或 .zip' });
-    }
+      if (!MODEL_EXTS.includes(ext)) {
+        return res.status(400).json({ message: '仅支持 .glb / .gltf 或 .zip' });
+      }
 
-    const id = randomUUID();
-    const dir = path.join(UPLOAD_DIR, id);
-    fs.mkdirSync(dir, { recursive: true });
-    const name = `scene.${ext}`;
-    fs.writeFileSync(path.join(dir, name), file.buffer);
-    res.json({ url: `/uploads/${id}/${name}`, ext, name: file.originalname });
+      const id = randomUUID();
+      const dir = path.join(UPLOAD_DIR, id);
+      fs.mkdirSync(dir, { recursive: true });
+      const name = `scene.${ext}`;
+      await moveFile(file.path, path.join(dir, name));
+      res.json({ url: `/uploads/${id}/${name}`, ext, name: file.originalname });
+    } catch (e) {
+      console.error('模型上传失败:', e);
+      return res.status(500).json({ message: '模型上传失败' });
+    } finally {
+      cleanupTmp(req);
+    }
   }
 );
 
@@ -91,19 +142,26 @@ router.post(
   '/hdr',
   makeUploader(MAX_MB.hdr).single('file'),
   uploadErr(MAX_MB.hdr, 'HDR 文件'),
-  (req, res) => {
+  async (req, res) => {
     const file = req.file;
     if (!file) return res.status(400).json({ message: '未接收到文件' });
 
     const ext = extOf(file.originalname || '');
     if (ext !== 'hdr') return res.status(400).json({ message: '仅支持 .hdr 格式' });
 
-    const id = randomUUID();
-    const dir = path.join(UPLOAD_DIR, id);
-    fs.mkdirSync(dir, { recursive: true });
-    const name = 'hdr.hdr';
-    fs.writeFileSync(path.join(dir, name), file.buffer);
-    res.json({ url: `/uploads/${id}/${name}`, name: file.originalname });
+    try {
+      const id = randomUUID();
+      const dir = path.join(UPLOAD_DIR, id);
+      fs.mkdirSync(dir, { recursive: true });
+      const name = 'hdr.hdr';
+      await moveFile(file.path, path.join(dir, name));
+      res.json({ url: `/uploads/${id}/${name}`, name: file.originalname });
+    } catch (e) {
+      console.error('HDR 上传失败:', e);
+      return res.status(500).json({ message: 'HDR 上传失败' });
+    } finally {
+      cleanupTmp(req);
+    }
   }
 );
 
@@ -119,7 +177,7 @@ router.post(
   '/audio',
   makeUploader(MAX_MB.audio).single('file'),
   uploadErr(MAX_MB.audio, '音频文件'),
-  (req, res) => {
+  async (req, res) => {
     const file = req.file;
     if (!file) return res.status(400).json({ message: '未接收到文件' });
 
@@ -128,17 +186,24 @@ router.post(
       return res.status(400).json({ message: '仅支持 .mp3 / .wav / .ogg 格式' });
     }
 
-    const id = randomUUID();
-    const dir = path.join(UPLOAD_DIR, id);
-    fs.mkdirSync(dir, { recursive: true });
-    const name = `audio.${ext}`;
-    fs.writeFileSync(path.join(dir, name), file.buffer);
-    res.json({ url: `/uploads/${id}/${name}`, ext, name: file.originalname });
+    try {
+      const id = randomUUID();
+      const dir = path.join(UPLOAD_DIR, id);
+      fs.mkdirSync(dir, { recursive: true });
+      const name = `audio.${ext}`;
+      await moveFile(file.path, path.join(dir, name));
+      res.json({ url: `/uploads/${id}/${name}`, ext, name: file.originalname });
+    } catch (e) {
+      console.error('音频上传失败:', e);
+      return res.status(500).json({ message: '音频上传失败' });
+    } finally {
+      cleanupTmp(req);
+    }
   }
 );
 
-async function handleZip(file, res) {
-  const zip = await JSZip.loadAsync(file.buffer);
+async function handleZip(buffer, res) {
+  const zip = await JSZip.loadAsync(buffer);
   const entries = [];
   zip.forEach((relPath, entry) => {
     if (!entry.dir) entries.push({ relPath, entry });
@@ -157,10 +222,6 @@ async function handleZip(file, res) {
     });
   }
 
-  const id = randomUUID();
-  const dir = path.join(UPLOAD_DIR, id);
-  fs.mkdirSync(dir, { recursive: true });
-
   // 解压安全保护：限制文件数与解压后总大小，防止 zip bomb / 资源无限膨胀
   const MAX_FILES = 1000;
   const MAX_UNZIP_MB = 600;
@@ -168,6 +229,9 @@ async function handleZip(file, res) {
     return res.status(400).json({ message: '压缩包内文件过多（超过 1000 个），请精简后重试' });
   }
 
+  const id = randomUUID();
+  const dir = path.join(UPLOAD_DIR, id);
+  fs.mkdirSync(dir, { recursive: true });
   try {
     let totalBytes = 0;
     for (const { relPath, entry } of entries) {
@@ -181,7 +245,7 @@ async function handleZip(file, res) {
       if (!safe) continue;
       const full = path.join(dir, safe);
       fs.mkdirSync(path.dirname(full), { recursive: true });
-      fs.writeFileSync(full, buf);
+      await fs.promises.writeFile(full, buf);
     }
     const url = `/uploads/${id}/${safeRelPath(modelEntry.relPath)}`;
     res.json({ url, ext: extOf(modelEntry.relPath), name: modelEntry.relPath.split('/').pop() });

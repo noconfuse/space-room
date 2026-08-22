@@ -22,6 +22,7 @@ const createDefaultScene = (sceneId, type = 'main') => ({
   hideNodes: [],
   cameraPosition: null,
   groundNode: '',
+  roamMode: 'ground',
   eventList: {}
 });
 
