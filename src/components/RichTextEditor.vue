@@ -64,7 +64,7 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue';
+import { ref, watch, onMounted } from 'vue';
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
@@ -74,21 +74,31 @@ const emit = defineEmits(['update:modelValue']);
 
 const editorEl = ref(null);
 
-watch(
-  () => props.modelValue,
-  (val) => {
-    const el = editorEl.value;
-    // 只在内容确实不同时更新，避免打字时光标被重置
-    if (el && el.innerHTML !== (val || '')) {
-      el.innerHTML = val || '';
-    }
-  },
-  { immediate: true }
-);
+// 把外部值写入 contenteditable。
+// 注意：不能依赖 watch(immediate) —— 它会在组件 setup 阶段（DOM 未挂载）就执行，
+// 此时 editorEl 还是 null，会被跳过，导致重新打开既有事件时正文不回显。
+// 因此在 onMounted 里写入一次，并在 modelValue 变化时同步更新。
+const apply = (val) => {
+  const el = editorEl.value;
+  if (el && el.innerHTML !== (val || '')) {
+    el.innerHTML = val || '';
+  }
+};
+
+onMounted(() => apply(props.modelValue));
+
+// 只在内容确实不同时更新，避免打字时光标被重置
+watch(() => props.modelValue, (val) => apply(val));
 
 const sync = () => {
   const el = editorEl.value;
   if (el) emit('update:modelValue', el.innerHTML);
+};
+
+// 模板上 @input / @blur 都绑定了 onInput —— 这里必须定义并转发到 sync。
+// 若缺失，打字时不会 emit update:modelValue，正文永远不会保存到 store（回显为空）。
+const onInput = () => {
+  sync();
 };
 
 const exec = (command, value) => {

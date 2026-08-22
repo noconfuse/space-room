@@ -931,7 +931,9 @@ export default class SceneEngine {
    * key 为事件键（节点名或 point_x_y_z）
    */
   loadEventForEdit(key, fallbackEvent) {
-    const event = this._currentConfig?.eventList?.[key] || fallbackEvent;
+    // 优先用 store 传入的最新事件数据（fallbackEvent），它始终是权威来源；
+    // 仅当外部未传时才回退到引擎快照，避免快照落后导致正文等字段缺失。
+    const event = fallbackEvent || this._currentConfig?.eventList?.[key];
     if (!event) return;
     const isPoint = key.startsWith('point_');
     this._pendingEvent = {
@@ -1137,16 +1139,6 @@ export default class SceneEngine {
     src.position.y = lift + 0.05;
     src.renderOrder = 8;
     group.add(src);
-
-    // 文字标签（Sprite 始终面向相机、置于最上层，便于阅读）
-    const label = this._createAudioLabel(
-      `有效范围 ${this._fmtNum(maxR)}m · 参考距离 ${this._fmtNum(refR)}m`
-    );
-    const labelW = Math.max(maxR * 1.6, 2.4);
-    const labelH = labelW * 0.22;
-    label.scale.set(labelW, labelH, 1);
-    label.position.set(0, Math.max(1.2, maxR * 0.25), 0);
-    group.add(label);
   }
 
   /**
@@ -1824,9 +1816,12 @@ export default class SceneEngine {
       this.bus?.emit('add-event-picked', this._pendingEventPayload());
       return;
     }
-    // 选择节点：整体高亮 + 上报事件
-    this._applyHighlight([clickObj]);
-    this.bus?.emit('select-node', clickObj.name);
+    // 选择节点：整体高亮 + 上报事件（仅编辑器；预览里事件触发走上层 handleClick，
+    // 此处不应再对模型做高亮/选中，避免点击事件时模型闪高亮）
+    if (this.mode === 'editor') {
+      this._applyHighlight([clickObj]);
+      this.bus?.emit('select-node', clickObj.name);
+    }
   };
 
   // ============= 预览器交互 =============
@@ -1857,6 +1852,14 @@ export default class SceneEngine {
     };
     InteractSprite.freezeStick = true;
     this.setControllerEnable(false);
+    // 关键：桌面端第一人称控制器在 mouseup 时也会把「点击事件 icon」当作
+    // 「点击地面移动」，另起 1000ms moveTween；若不终止，聚焦动画（700ms）结束后
+    // 这个残留 tween 还会把相机拉向点击点（表现为「动画结束后场景又动一次」）。
+    // 此处终止控制器移动 tween，避免与聚焦/弹窗冲突。
+    if (this.controls?.moveTween) {
+      this.controls.moveTween.stop();
+      this.controls.moveTween = null;
+    }
 
     // 目标世界坐标：sprite 取自身位置；节点取包围盒中心
     const worldPos = new THREE.Vector3();
