@@ -34,13 +34,6 @@
         >
           {{ saveState === 'saving' ? '保存中…' : '保存到云端' }}
         </button>
-        <button
-          v-if="authStore.isAdmin"
-          class="ghost-btn"
-          @click="handleToggleFeatured"
-        >
-          {{ workspaceMeta.isFeatured ? '取消内置' : '设为内置' }}
-        </button>
         <div class="btn-tip" :class="{ 'is-disabled': !canRoam }" data-tip="请先添加模型">
           <button
             class="ghost-btn"
@@ -53,6 +46,16 @@
         <div class="btn-tip" :class="{ 'is-disabled': !canRoam }" data-tip="请先添加模型">
           <button class="primary-btn" :disabled="!canRoam" @click="handlePreview">预览</button>
         </div>
+        <button
+          class="icon-btn settings-btn"
+          title="项目设置"
+          @click="handleOpenSettings"
+        >
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
         <!-- 已发布卡片：始终展示当前线上版本入口 + 操作（复制 / 恢复 / 删除） -->
         <div
           v-if="publishInfo?.published"
@@ -151,6 +154,19 @@
       @copied="handleLinkCopied"
     />
 
+    <ProjectSettingsModal
+      :visible="settingsModalVisible"
+      :name="workspaceMeta.name"
+      :desc="workspaceMeta.desc"
+      :is-featured="workspaceMeta.isFeatured"
+      :is-admin="authStore.isAdmin"
+      :saving="settingsSaving"
+      :featured-saving="featuredSaving"
+      @close="settingsModalVisible = false"
+      @save="handleSettingsSave"
+      @toggle-featured="handleToggleFeatured"
+    />
+
     <EventEditor
       :visible="eventDialogVisible"
       :bus="eventBus"
@@ -175,6 +191,7 @@ import EventEditor from '@/components/EventEditor.vue';
 import ModelUploadArea from '@/components/ModelUploadArea.vue';
 import ModelUploadModal from '@/components/ModelUploadModal.vue';
 import PublishModal from '@/components/PublishModal.vue';
+import ProjectSettingsModal from '@/components/ProjectSettingsModal.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -195,6 +212,9 @@ const toastText = ref('');
 const eventDialogVisible = ref(false);
 const uploadModalVisible = ref(false);
 const publishModalVisible = ref(false);
+const settingsModalVisible = ref(false);
+const settingsSaving = ref(false);
+const featuredSaving = ref(false);
 const pubMenuOpen = ref(false);
 const pubCardRef = ref(null);
 // 保存状态：'saved' 已保存 / 'unsaved' 有未保存改动 / 'saving' 保存中。
@@ -208,8 +228,8 @@ const republished = ref(false);
 // 用 shallowRef 保存 bus：ref 会对对象做 reactive 包装，会把 bus.pendingEvent（ref）自动解包，
 // 导致 EventEditor 中 bus.pendingEvent.value 拿不到数据
 const eventBus = shallowRef(null);
-// 当前工作空间元信息（是否内置展示等），进入编辑器时从云端获取
-const workspaceMeta = ref({ isFeatured: false });
+// 当前工作空间元信息（名称 / 描述 / 是否内置展示等），进入编辑器时从云端获取
+const workspaceMeta = ref({ name: '', desc: '', isFeatured: false });
 
 const hasModel = computed(() => !!sceneStore.currentScene?.modelLinkUrl);
 // 预览/发布前置：只需有模型即可（地面节点非必需，无地面时会以虚拟地面 / 飞行模式兜底）
@@ -259,8 +279,12 @@ const initByRouteId = async (id) => {
     sceneStore.clearCurrent();
     try {
       const { workspace } = await workspaceApi.get(id);
-      // 记录项目元信息（是否内置展示），供顶栏徽标 / 设为内置按钮使用
-      workspaceMeta.value = { isFeatured: !!workspace.isFeatured };
+      // 记录项目元信息（名称 / 描述 / 是否内置展示），供顶栏徽标 / 项目设置使用
+      workspaceMeta.value = {
+        name: workspace.name || '',
+        desc: workspace.desc || '',
+        isFeatured: !!workspace.isFeatured
+      };
       if (workspace.data?.cities?.length) {
         sceneStore.loadWorkspaceData(workspace.data, id);
       } else {
@@ -727,6 +751,12 @@ const handleRestoreFromPublished = async () => {
     } else {
       sceneStore.initBlankWorkspace(workspace.name, route.params.id);
     }
+    // 刷新项目元信息
+    workspaceMeta.value = {
+      name: workspace.name || '',
+      desc: workspace.desc || '',
+      isFeatured: !!workspace.isFeatured
+    };
     saveState.value = 'saved';
     closePubMenu();
     showToast('已恢复到线上版本');
@@ -735,22 +765,59 @@ const handleRestoreFromPublished = async () => {
   }
 };
 
+// 顶栏项目设置图标：打开项目设置弹窗
+const handleOpenSettings = () => {
+  settingsModalVisible.value = true;
+};
+
+// 项目设置弹窗「保存」：更新项目名称与描述，同时同步到场景城市名称
+const handleSettingsSave = async ({ name, desc }) => {
+  if (settingsSaving.value) return;
+  settingsSaving.value = true;
+  try {
+    await workspaceApi.update(route.params.id, {
+      name,
+      desc
+    });
+    workspaceMeta.value.name = name;
+    workspaceMeta.value.desc = desc;
+    // 同步当前城市显示名，保持顶栏 / 列表一致
+    if (sceneStore.currentCity) {
+      sceneStore.currentCity.name = name;
+    }
+    settingsModalVisible.value = false;
+    showToast('项目设置已保存');
+  } catch (e) {
+    if (e.status === 401) {
+      authStore.logout();
+      router.push({ name: 'Login', query: { redirect: route.fullPath } });
+    } else {
+      showToast(e.message || '保存失败');
+    }
+  } finally {
+    settingsSaving.value = false;
+  }
+};
+
 // 设为 / 取消「内置展示」（仅管理员）：项目进入首页，所有访客可预览
+// 在项目设置弹窗内操作，弹窗保持打开，状态即时刷新
 const handleToggleFeatured = async () => {
+  if (featuredSaving.value) return;
   const next = !workspaceMeta.value.isFeatured;
-  const ok = await dialog.confirm(
-    next
-      ? '将当前项目设为内置展示？之后所有访客都能在首页看到并预览。'
-      : '取消内置展示？项目会从首页移除，内容保留。',
-    { title: next ? '设为内置' : '取消内置', okText: '确认' }
-  );
-  if (!ok) return;
+  featuredSaving.value = true;
   try {
     const res = await workspaceApi.setFeatured(route.params.id, next);
     workspaceMeta.value.isFeatured = res.isFeatured;
     showToast(next ? '已设为内置展示' : '已取消内置展示');
   } catch (e) {
-    showToast(e.message || '操作失败');
+    if (e.status === 401) {
+      authStore.logout();
+      router.push({ name: 'Login', query: { redirect: route.fullPath } });
+    } else {
+      showToast(e.message || '操作失败');
+    }
+  } finally {
+    featuredSaving.value = false;
   }
 };
 
@@ -794,6 +861,25 @@ onUnmounted(() => {
     display: flex;
     align-items: center;
     gap: 8px;
+  }
+
+  // 三段式布局：左右各占 flex 1，中间始终居中
+  .left {
+    flex: 1;
+    justify-content: flex-start;
+    min-width: 0;
+  }
+
+  .center {
+    flex: 1;
+    justify-content: center;
+    min-width: 0;
+  }
+
+  .right {
+    flex: 1;
+    justify-content: flex-end;
+    min-width: 0;
   }
 
   .btn-tip {
@@ -1023,6 +1109,26 @@ onUnmounted(() => {
   &:disabled {
     opacity: 0.45;
     cursor: not-allowed;
+  }
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid #d8d8d6;
+  border-radius: 5px;
+  background: #fff;
+  color: #1a1a1a;
+  cursor: pointer;
+  transition: all 0.15s;
+
+  &:hover {
+    border-color: #1a1a1a;
+    background: #fafaf9;
   }
 }
 
