@@ -42,7 +42,10 @@ const sticks = reactive({
 
 const start = (which, e) => {
   if (!props.enabled) return;
-  const t = e.touches[0];
+  // 不能用 e.touches[0]：双指同时操作时，touches 按插入顺序排列，touches[0]
+  // 永远是最先按下（另一侧摇杆）的手指，导致两侧摇杆抢同一根手指、只有先按的生效。
+  // changedTouches[0] 才是本次落在这根摇杆上的那一根手指。
+  const t = e.changedTouches[0];
   const s = sticks[which];
   s.active = true;
   s.id = t.identifier;

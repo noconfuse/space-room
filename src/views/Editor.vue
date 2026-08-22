@@ -148,6 +148,7 @@
       :url="publishInfo?.url || ''"
       :republished="republished"
       @close="publishModalVisible = false"
+      @copied="handleLinkCopied"
     />
 
     <EventEditor
@@ -634,6 +635,11 @@ const showToast = (text) => {
   toastShow.value = true;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (toastShow.value = false), 2400);
+};
+
+// PublishModal「复制链接」成功后弹出成功提示（复用顶栏 toast）
+const handleLinkCopied = () => {
+  showToast('发布链接已复制');
 };
 
 // 顶栏「已发布」卡：始终展示当前线上版本入口，下拉菜单承载复制 / 恢复 / 删除。

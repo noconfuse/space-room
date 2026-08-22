@@ -212,10 +212,10 @@ export default class CustomControls {
     const distanceX = this.startPoint.x - x;
     const distanceY = this.startPoint.y - y;
     if (Math.floor(distanceX) === 0 && Math.floor(distanceY) === 0) {
-      this.move({ x, y });
+      // 移动端由虚拟摇杆负责移动，点击地面不再飞向目标点（避免误触飞远）。
       // 触摸 handler 里 preventDefault 会抑制浏览器合成的 click 事件，
       // 导致移动端点击事件节点（弹窗/跳转/问答/音频）无法触发。
-      // 这里手动派发一次 click，复用上层 handleClick 逻辑。
+      // 这里仍手动派发一次 click，复用上层 handleClick 逻辑触发事件。
       this.dispatchTapClick(x, y);
     }
   };

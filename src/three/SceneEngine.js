@@ -599,6 +599,50 @@ export default class SceneEngine {
     if (!this.animationId) this._animate();
   }
 
+  /**
+   * 重置视角到初始视角（保存的 cameraPosition；无则用模式默认相机）。
+   * 发布页 / 预览页右上角「重置视角」按钮调用，避免点击地面后飞远无法找回。
+   */
+  resetView() {
+    if (!this.model) return;
+    const config = this._currentConfig || {};
+    const roamMode = config.roamMode === 'fly' ? 'fly' : 'ground';
+    const cameraPosition = config.cameraPosition;
+
+    if (cameraPosition) {
+      this.camera.position.set(cameraPosition.x, cameraPosition.y, cameraPosition.z);
+    } else {
+      const box = new THREE.Box3().setFromObject(this.model);
+      const c = box.getCenter(new THREE.Vector3());
+      const s = box.getSize(new THREE.Vector3());
+      if (roamMode === 'fly') {
+        this.camera.position.set(c.x, c.y + s.y * 0.25, c.z + Math.max(s.x, s.y, s.z) * 0.8);
+      } else {
+        this.camera.position.set(c.x, box.min.y + this.getEyeHeight(), c.z);
+      }
+    }
+
+    // 看向模型中心：地面漫游水平看，飞行直接看中心
+    const center = new THREE.Box3().setFromObject(this.model).getCenter(new THREE.Vector3());
+    if (roamMode === 'fly') {
+      this.camera.lookAt(center);
+    } else {
+      this.camera.lookAt(center.x, this.camera.position.y, center.z);
+    }
+    this.camera.updateProjectionMatrix();
+    InteractSprite.setCamera(this.camera);
+
+    // 终止残留移动补间，避免重置后被拉到别处；并刷新精灵吸附方向
+    if (this.controls) {
+      if (this.controls.moveTween) {
+        this.controls.moveTween.stop();
+        this.controls.moveTween = null;
+      }
+      this.controls.onMove?.();
+    }
+    InteractSprite.updateStick();
+  }
+
   _clearInteractSprites() {
     for (const sprite of this.name2TriggerNode.values()) {
       this.scene.remove(sprite);

@@ -24,6 +24,12 @@
           编辑
         </router-link>
         <button v-if="!showGuide" class="help-btn" @click="showGuide = true" title="操作指南">?</button>
+        <button class="fs-btn" @click="onResetView" title="重置视角到初始位置">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="12" cy="12" r="5"/>
+            <path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>
+          </svg>
+        </button>
         <button class="fs-btn" @click="toggleFullscreen" :title="fullscreen ? '退出全屏' : '全屏'" :class="{ on: fullscreen }">
           <svg viewBox="0 0 24 24" width="15" height="15">
             <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -149,6 +155,7 @@ const dismissGuide = () => {
 };
 const onJoystickMove = ({ x, y }) => viewerRef.value?.setJoystick?.('move', x, y);
 const onJoystickLook = ({ x, y }) => viewerRef.value?.setJoystick?.('look', x, y);
+const onResetView = () => viewerRef.value?.resetView?.();
 
 const route = useRoute();
 const router = useRouter();
