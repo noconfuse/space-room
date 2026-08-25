@@ -10,6 +10,7 @@ import authRoutes from './routes/auth.js';
 import workspaceRoutes from './routes/workspaces.js';
 import uploadRoutes, { UPLOAD_DIR } from './routes/upload.js';
 import publishRoutes, { PUBLISHED_DIR } from './routes/publish.js';
+import db from './db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -40,6 +41,52 @@ app.use('/api/auth', authRoutes);
 app.use('/api/workspaces', workspaceRoutes);
 app.use('/api', publishRoutes);
 app.use('/api/upload', uploadRoutes);
+
+// ===== SEO / GEO：robots + sitemap + llms.txt（公开可访问） =====
+const originOf = (req) => `${req.protocol}://${req.get('host')}`;
+
+// 搜索引擎抓取规则
+app.get('/robots.txt', (req, res) => {
+  const origin = originOf(req);
+  res
+    .type('text/plain')
+    .send(['User-agent: *', 'Allow: /', '', `Sitemap: ${origin}/sitemap.xml`].join('\n'));
+});
+
+/**
+ * 站点地图：主页 + 所有已发布作品页面（/pub/<slug>/ 是真实静态路径，可被爬虫索引）。
+ * 主应用是 hash 路由（#/...），各视图折叠在同一 URL 下，不适合列入 sitemap；
+ * 已发布作品是独立静态页，是本站最具价值、最应被收录的页面。
+ */
+app.get('/sitemap.xml', (req, res) => {
+  const origin = originOf(req);
+  const slugs = db.prepare('SELECT slug FROM published').all();
+  const urls = ['/', ...slugs.map((p) => `/pub/${p.slug}/`)];
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  ${urls.map((u) => `  <url><loc>${origin}${u}</loc></url>`).join('\n')}
+</urlset>`;
+  res.type('application/xml').send(xml);
+});
+
+/**
+ * llms.txt：面向大语言模型 / 生成式搜索引擎的轻量站点索引（新兴 GEO 标准）。
+ * 提供站点简介 + 内容入口，便于 AI 引擎抓取并引用本站信息。
+ */
+app.get('/llms.txt', (req, res) => {
+  const origin = originOf(req);
+  const slugs = db.prepare('SELECT slug FROM published').all();
+  const lines = [
+    '# SpaceRoam 空间漫游',
+    '',
+    '> SpaceRoam 空间漫游是一个三维空间第一人称沉浸式漫游作品平台。用户将城市、工厂等三维模型配置成可交付的漫游空间并发布分享。',
+    '',
+    '## 站点入口',
+    `- 主页：${origin}/`, 
+    ...slugs.map((p) => `- 作品：${origin}/pub/${p.slug}/`)
+  ];
+  res.type('text/plain').send(lines.join('\n'));
+});
 
 app.use((err, req, res, next) => {
   console.error(err);

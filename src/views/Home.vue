@@ -164,12 +164,13 @@
 
     <footer class="footer">
       <div class="footer-inner">
-        <span>© SpaceRoam</span>
+        <span>© SpaceRoam · 个人作品</span>
         <div class="footer-right">
-          <span class="footer-link" @click="qrVisible = !qrVisible">联系管理员</span>
+          <router-link to="/about" class="footer-link">关于本站</router-link>
+          <span class="footer-link" @click="qrVisible = !qrVisible">联系作者</span>
           <transition name="fade">
             <div v-if="qrVisible" class="footer-qr">
-              <img :src="'/static/wechat-qr.png'" alt="管理员微信二维码" />
+              <img :src="'/static/wechat-qr.png'" alt="作者微信二维码" />
               <p>扫码添加微信<br />密码重置 · 合作咨询</p>
             </div>
           </transition>
@@ -185,6 +186,7 @@ import { ShaderPlayer } from 'vue-shadertoy-player';
 import { useAuthStore } from '@/store/auth';
 import { workspaceApi } from '@/api/workspace';
 import { dialog } from '@/utils/dialog';
+import { setHead, fullUrl } from '@/utils/head';
 
 const authStore = useAuthStore();
 const workspaces = ref([]);
@@ -228,9 +230,37 @@ const loadFeatured = async () => {
   try {
     const { featured: list } = await workspaceApi.featuredList();
     featured.value = list;
+    setHomeStructuredData();
   } catch {
     // 公开接口异常时静默，内置区留空
   }
+};
+
+// 首页结构化数据（SEO / GEO）：WebSite + 内置作品 ItemList，供搜索引擎与 AI 引擎抽取
+const setHomeStructuredData = () => {
+  setHead({
+    title: '作品首页',
+    description:
+      'SpaceRoam 空间漫游 —— 三维空间第一人称沉浸式漫游作品平台，浏览与分享三维漫游作品。',
+    url: fullUrl('/'),
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: 'SpaceRoam 空间漫游',
+      description: '三维空间第一人称沉浸式漫游作品平台。',
+      inLanguage: 'zh-CN',
+      mainEntity: {
+        '@type': 'ItemList',
+        name: '内置漫游作品',
+        itemListElement: featured.value.map((f, i) => ({
+          '@type': 'ListItem',
+          position: i + 1,
+          name: f.name,
+          description: f.desc || undefined
+        }))
+      }
+    }
+  });
 };
 
 // 登录状态变化时同步项目列表

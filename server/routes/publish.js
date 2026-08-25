@@ -27,6 +27,52 @@ const genSlug = () => {
   return slug;
 };
 
+const escapeHtml = (s) =>
+  String(s ?? '').replace(/[&<>"']/g, (c) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])
+  );
+
+/**
+ * 向发布产物 index.html 注入 SEO / GEO 元信息：
+ * - <title> / meta description（项目名 + 描述）
+ * - canonical / Open Graph / Twitter Card（社交分享 & 引荐引擎预览）
+ * - JSON-LD 结构化数据（CreativeWork，供搜索引擎与 AI 引擎抽取实体）
+ * 产物是静态 HTML，爬虫与 AI 引擎无需执行 JS 即可读到内容。
+ */
+function injectWorkSeo(html, { name, description, slug, origin }) {
+  const title = (name || '').trim() || '空间漫游作品';
+  const desc =
+    (description || '').trim() || `${title} —— 三维空间第一人称沉浸式漫游作品。`;
+  const url = `${origin}/pub/${slug}/`;
+  const ld = {
+    '@context': 'https://schema.org',
+    '@type': 'CreativeWork',
+    name: title,
+    description: desc,
+    url,
+    inLanguage: 'zh-CN',
+    isAccessibleForFree: true,
+    publisher: { '@type': 'Organization', name: 'SpaceRoam' }
+  };
+  const tags = `
+    <title>${escapeHtml(title)} · SpaceRoam 空间漫游</title>
+    <meta name="description" content="${escapeHtml(desc)}" />
+    <meta name="robots" content="index,follow" />
+    <link rel="canonical" href="${url}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="SpaceRoam 空间漫游" />
+    <meta property="og:title" content="${escapeHtml(title)}" />
+    <meta property="og:description" content="${escapeHtml(desc)}" />
+    <meta property="og:url" content="${url}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="${escapeHtml(title)}" />
+    <meta name="twitter:description" content="${escapeHtml(desc)}" />
+    <script type="application/ld+json">${JSON.stringify(ld)}</script>
+  `;
+  // 去掉旧的 <title>，再在 </head> 前注入
+  return html.replace(/<title>[\s\S]*?<\/title>/, '').replace('</head>', tags + '\n  </head>');
+}
+
 /** 生成未被占用的公开链接标识 */
 function uniqueSlug() {
   let slug = genSlug();
@@ -91,6 +137,22 @@ router.post('/workspaces/:id/publish', authRequired, (req, res) => {
     fs.cpSync(PUBLISH_DIST_DIR, pubDir, { recursive: true });
   } else {
     console.warn(`[publish] 未找到 viewer 包（${PUBLISH_DIST_DIR}），发布产物将不包含前端入口`);
+  }
+
+  // 为发布产物注入 SEO meta（title / description / OG / JSON-LD），
+  // 每个发布作品都是独立的可索引静态页面。
+  const pubIndex = path.join(pubDir, 'index.html');
+  if (fs.existsSync(pubIndex)) {
+    const origin = `${req.protocol}://${req.get('host')}`;
+    fs.writeFileSync(
+      pubIndex,
+      injectWorkSeo(fs.readFileSync(pubIndex, 'utf8'), {
+        name: row.name,
+        description: row.desc,
+        slug,
+        origin
+      })
+    );
   }
 
   // 写入 snapshot.json：模型 / 环境贴图 / 音频等上传资源改写为相对路径（./<id>/...），
