@@ -223,7 +223,7 @@ router.post('/', (req, res) => {
   res.json({ workspace: toMeta(row) });
 });
 
-/** 工作空间读取 / 修改权限：仅限本人。
+/** 工作空间修改 / 删除权限：仅限本人。
  * 说明：项目内容（配置 / 模型 / 保存）只允许作者本人编辑；
  * 管理员仍可管理「内置展示」状态（POST /:id/feature）与用户，但无权改他人项目内容。 */
 function findOwned(req, res) {
@@ -234,11 +234,21 @@ function findOwned(req, res) {
   return row;
 }
 
+/** 工作空间读取权限：作者本人可读；管理员可读任意项目（仅用于后台预览只读，不能编辑）。 */
+function findReadable(req, res) {
+  const row = req.user?.isAdmin
+    ? db.prepare('SELECT * FROM workspaces WHERE id = ?').get(req.params.id)
+    : db.prepare('SELECT * FROM workspaces WHERE id = ? AND owner_id = ?').get(req.params.id, req.user.id);
+  if (!row) return res.status(404).json({ message: '工作空间不存在' });
+  return row;
+}
+
 /**
  * GET /api/workspaces/:id -> { workspace: { ..., data } }
+ * 作者本人可读；管理员可读任意项目（后台预览），但编辑 / 删除仍仅限作者。
  */
 router.get('/:id', (req, res) => {
-  const row = findOwned(req, res);
+  const row = findReadable(req, res);
   if (!row) return;
   res.json({
     workspace: {
