@@ -1,7 +1,28 @@
 {
   "name": "spaceroam",
   "version": "1.0.0",
-  "private": true,
+  "description": "SpaceRoam 空间漫游 —— 将城市、工厂等三维模型配置成第一人称沉浸式漫游空间：上传模型、编排场景、绑定事件、一键发布独立链接。",
+  "license": "MIT",
+  "author": "noconfuse",
+  "homepage": "https://sm.deerblock.cn",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/noconfuse/space-room.git"
+  },
+  "bugs": {
+    "url": "https://github.com/noconfuse/space-room/issues"
+  },
+  "keywords": [
+    "three.js",
+    "3d",
+    "webgl",
+    "vue3",
+    "gltf",
+    "glb",
+    "first-person",
+    "walkthrough",
+    "digital-twin"
+  ],
   "type": "module",
   "scripts": {
     "dev": "vite",

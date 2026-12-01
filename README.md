@@ -1,96 +1,55 @@
 # SpaceRoam 空间漫游
 
-面向城市、工厂等三维模型的第一人称沉浸式漫游空间：配置生成、事件绑定、发布部署。
+> 把三维模型变成可走进、可讲解、可交付的第一人称沉浸式漫游空间。
 
-## 部署（Docker，生产）
+上传 GLB / GLTF 模型，在浏览器里配置环境、灯光与视角，给模型挂上交互事件，一键发布即可得到一条免登录、可分享的链接——访客点开就能第一人称走进模型。
 
-```bash
-# 1. 配置环境变量（PORT / JWT_SECRET / ADMIN_USERNAME）
-#    JWT_SECRET 务必改为随机长字符串，ADMIN_USERNAME 为可管理「内置展示」的管理员账号
-cp .env.example .env
+在线体验：[sm.deerblock.cn](https://sm.deerblock.cn)
 
-# 2. 构建并启动
-docker compose up -d --build
-```
+## 功能特性
 
-- 访问 `http://localhost:<PORT>`（默认 3001），API 与前端静态资源由同一容器提供
-- 数据持久化：SQLite 数据库、模型上传、发布产物分别挂载在宿主机 `./data/{db,uploads,published}/`
-- 常用命令：`docker compose logs -f` 查看日志，`docker compose down` 停止
-- 前端产物在 Dockerfile 构建阶段生成（`npm run build` + `npm run build:publish`），无需本地构建
+- **上传即用** — `.glb` / `.gltf` 单文件或 `.zip` 压缩包（自动解压定位入口），单文件上限 200MB
+- **场景编排** — 环境贴图（HDR）、灯光、初始视角与色调；内置自动地面与自由飞行
+- **事件交互** — 节点 / 点两类事件主体，支持弹窗、跳转、问答、音频（3D 音频随距离衰减）
+- **沉浸漫游** — PC 点击移动，移动端双摇杆，横屏体验更佳
+- **一键发布** — 生成自包含静态产物（含 SEO / OG / JSON-LD），链接即作品，可整体搬到任意静态服务器或 CDN
+- **用户与后台** — JWT 登录、工作空间云存储、管理员用户与项目管理、一次性密码重置
+- **内置展示** — 管理员可将作品设为内置，首页免登录浏览示例
 
-> **上传大小限制**：模型 200MB、HDR 50MB、音频 30MB（前后端一致）。
-> 若在 Nginx 等反向代理后部署，需把 `client_max_body_size` 调大（默认仅 1MB，会导致大文件上传返回 413 Request Entity Too Large），例如 `client_max_body_size 300m;`。
+## 技术栈
 
-## 本地开发
+Vue 3 · Vue Router · Pinia · Three.js · Vite（前端）；Node.js · Express · better-sqlite3 · JWT · multer（后端）。Docker Compose 一键部署。
+
+## 快速开始
 
 ```bash
 npm install
 
-# 启动后端 API（端口 3001）
-npm run server
-
-# 启动前端（端口 5173）
-npm run dev
-
-# 或一键同时启动前后端
-npm run dev:all
+npm run dev:all   # 同时启动前端（5173）与后端 API（3001）
 ```
 
-打开 http://localhost:5173
+打开 http://localhost:5173。也可分开运行：`npm run server`、`npm run dev`。
 
-> 保持 SPA 架构，未使用 SSR：编辑器/预览为登录后的重交互页面，SSR 无 SEO 收益。
+### Docker 部署
 
-## 路由
+```bash
+cp .env.example .env        # 修改 JWT_SECRET 为随机长字符串
+docker compose up -d --build
+```
 
-- `/` — 作品首页（示例作品 + 我的工作空间）
-- `/login` — 登录 / 注册
-- `/editor/:id` — 场景编辑器（`demo_` 前缀为示例，可免登录；其余为云端工作空间，需登录）
-- `/preview/:id` — 第一人称预览
-- `/about` — 项目介绍
-- `/pub/<slug>/` — 已发布作品的公开访问链接（免登录，独立静态产物）
+访问 `http://localhost:3001`（API 与前端由同一容器提供）。数据持久化在宿主机 `./data/{db,uploads,published}/`。
 
-## 后端
+### 环境变量
 
-`server/` 目录，Express + SQLite。数据目录由 `DATA_DIR` 控制：本地开发默认 `server/data/spaceroam.db`，Docker 部署时挂载到 `./data/db`。
-
-| 接口 | 说明 |
+| 变量 | 说明 |
 | --- | --- |
-| `GET /api/health` | 健康检查 |
-| `POST /api/auth/register` | 注册，返回 JWT |
-| `POST /api/auth/login` | 登录，返回 JWT |
-| `GET /api/auth/me` | 当前用户（需鉴权） |
-| `GET /api/workspaces` | 我的工作空间列表（需鉴权） |
-| `POST /api/workspaces` | 新建空白工作空间（需鉴权） |
-| `GET /api/workspaces/:id` | 工作空间详情 + 配置数据（需鉴权） |
-| `PUT /api/workspaces/:id` | 保存配置数据到云端（需鉴权） |
-| `DELETE /api/workspaces/:id` | 删除工作空间（需鉴权） |
-| `POST /api/upload/model` | 上传模型（.glb/.gltf 或 .zip，需鉴权） |
-| `POST /api/upload/hdr` | 上传环境贴图（.hdr，需鉴权） |
-| `POST /api/upload/audio` | 上传音频事件源（.mp3/.wav/.ogg，需鉴权） |
-| `POST /api/workspaces/:id/publish` | 发布 / 重新发布到 `/pub/<slug>/`（需鉴权） |
-| `GET /api/workspaces/:id/publish` | 查询发布状态（需鉴权） |
-| `DELETE /api/workspaces/:id/publish` | 下线已发布作品（需鉴权） |
-| `POST /api/workspaces/:id/publish/restore` | 线上版本恢复到本地草稿（需鉴权） |
-| `GET /api/public/:slug` | 按 slug 取发布快照（公开） |
+| `PORT` | 服务端口，默认 `3001` |
+| `JWT_SECRET` | JWT 密钥，生产环境必须改为随机长字符串 |
+| `ADMIN_USERNAME` | 管理员用户名，逗号分隔可配多个 |
+| `DATA_DIR` / `UPLOAD_DIR` / `PUBLISHED_DIR` | 数据库 / 上传 / 发布产物目录 |
 
-鉴权：`Authorization: Bearer <token>`，JWT 有效期 7 天。密钥通过环境变量 `JWT_SECRET` 配置。
+> 上传上限：模型 200MB、HDR 50MB、音频 30MB。若在 Nginx 后部署，需调大 `client_max_body_size`，否则大文件上传返回 413。
 
-开发环境前端通过 Vite 代理将 `/api` 转发到 `http://localhost:3001`。
+## 许可证
 
-## 目录
-
-```
-server/         后端 Express 服务
-src/
-├── views/      首页 / 登录 / 编辑器 / 预览 / 关于
-├── components/ 场景属性、事件列表、事件编辑
-├── three/      Three.js 引擎（与 Vue 解耦）
-├── store/      Pinia 状态（场景 + 认证）
-├── api/        HTTP 客户端与接口封装
-└── router/
-data/           Docker 部署时的持久化数据（db / uploads / published）
-```
-
-## 自定义示例场景
-
-将 `.glb` 文件放入 `public/static/`，然后在 `src/data/demo.js` 中新增条目即可在首页「示例」中展示。
+[MIT](./LICENSE) © 2026 noconfuse
